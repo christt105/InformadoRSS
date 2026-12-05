@@ -183,7 +183,9 @@ public static class HtmlText
 
     private static bool IsVisible(char c) => !char.IsWhiteSpace(c) && c != ZeroWidthJoiner && !InvisibleCharacters.Contains(c);
 
-    private static bool IsMarkupStart(char c) => char.IsAsciiLetter(c) || c is '/' or '!' or '?';
+    internal static bool HidesContent(string tagName) => SkippedContentTags.Contains(tagName);
+
+    internal static bool IsMarkupStart(char c) => char.IsAsciiLetter(c) || c is '/' or '!' or '?';
 
     private static void FlushSegment(StringBuilder text, StringBuilder segment)
     {
@@ -235,7 +237,7 @@ public static class HtmlText
         text.Append('\n', Math.Max(0, count - existing));
     }
 
-    private static int FindTagEnd(string html, int start)
+    internal static int FindTagEnd(string html, int start)
     {
         var quote = '\0';
         for (var i = start; i < html.Length; i++)
@@ -261,7 +263,7 @@ public static class HtmlText
         return -1;
     }
 
-    private static (string Name, bool Closing) ReadTagName(string html, int start, int end)
+    internal static (string Name, bool Closing) ReadTagName(string html, int start, int end)
     {
         var limit = end < 0 ? html.Length : end;
         var closing = start < limit && html[start] == '/';
@@ -275,7 +277,7 @@ public static class HtmlText
         return (html[nameStart..i], closing);
     }
 
-    private static int SkipElementContent(string html, int start, string name)
+    internal static int SkipElementContent(string html, int start, string name)
     {
         var closingTag = "</" + name;
         var i = start;
