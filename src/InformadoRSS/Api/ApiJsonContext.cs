@@ -18,6 +18,8 @@ namespace InformadoRSS.Api;
 [JsonSerializable(typeof(RouteRequest))]
 [JsonSerializable(typeof(RouteResponse))]
 [JsonSerializable(typeof(RouteValidationResponse))]
+[JsonSerializable(typeof(RoutePreviewRequest))]
+[JsonSerializable(typeof(RoutePreviewResponse))]
 [JsonSerializable(typeof(IReadOnlyList<SettingResponse>))]
 [JsonSerializable(typeof(Dictionary<string, string?>))]
 [JsonSerializable(typeof(MetaResponse))]
