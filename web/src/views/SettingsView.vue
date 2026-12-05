@@ -120,4 +120,11 @@ onMounted(async () => {
   </form>
   <p v-if="error" class="notice error">{{ error }}</p>
   <ErrorList :errors="fieldErrors" />
+  <section class="card stack">
+    <h2>Configuration</h2>
+    <div class="muted">Download feeds, routes, destinations and settings as a JSON file. Tokens and passwords are left out.</div>
+    <div>
+      <a class="button" href="/api/config/export" download>Download configuration</a>
+    </div>
+  </section>
 </template>

@@ -9,6 +9,7 @@ using InformadoRSS.Sinks.Ntfy;
 using InformadoRSS.Sources;
 using InformadoRSS.Storage;
 using InformadoRSS.Templates;
+using InformadoRSS.Web;
 
 if (args.Length > 0 && args[0] == HealthCheckCommand.Flag)
 {
@@ -53,8 +54,7 @@ var app = builder.Build();
 
 await app.Services.MigrateDatabaseAsync();
 
-app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseWebUi();
 
 app.MapGet("/health", () => new HealthResponse("ok", AppInfo.Version));
 app.MapDiscordApi();
@@ -62,7 +62,7 @@ app.MapImportApi();
 app.MapApplicationApi();
 
 app.Map("/api/{**path}", () => Results.NotFound());
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html", PrecompressedAssets.Options());
 
 await app.RunAsync();
 return 0;

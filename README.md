@@ -4,7 +4,7 @@
 
 Lightweight single-container RSS/Atom to Discord forwarder.
 
-It polls feeds, filters items per route and posts them to Discord channels through the bot REST API (no gateway connection, no bot commands). Configuration lives in SQLite and is edited from a small web UI served by the same binary.
+It polls feeds, filters items per route and posts them to Discord channels through the bot REST API (no gateway connection, no bot commands). Configuration lives in SQLite and is edited from a small web UI served by the same binary, precompressed (Brotli and gzip) at build time, with long-lived caching for the hashed files and revalidation for `index.html`.
 
 ## Status
 
@@ -90,6 +90,10 @@ InformadoRSS can copy its database to a folder on a schedule. Backups are off un
 A failed backup is retried every 15 minutes and raises one alert through the alert target above, plus one more when it works again.
 
 To restore, stop the container, replace `informadorss.db` in the data folder with the chosen backup (and delete any `informadorss.db-wal` and `informadorss.db-shm` next to it), then start the container again.
+
+## Exporting the configuration
+
+Settings has a Download configuration button, also available as `GET /api/config/export`. It returns feeds, routes, destinations and settings as an indented JSON file named `informadorss-config-YYYY-MM-DD.json`: a readable copy to keep or diff, separate from the database backups above. Settings that hold credentials are left out, namely those marked secret (the Discord bot token and the ntfy token) and any other key whose name contains `token`, `password`, `secret`, `apikey` or `api_key`. Destination parameters such as ntfy topics and Discord channel ids are exported as they are, so treat the file as private. Seen items and feed health are not included.
 
 ## Docker
 
