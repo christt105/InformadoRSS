@@ -58,6 +58,10 @@ export function hasShortsExclusion(root: FilterGroup): boolean {
   return root.type === 'all' && !root.negate && root.children.some(isShortsExclusion)
 }
 
+function clone<T>(node: T): T {
+  return JSON.parse(JSON.stringify(node)) as T
+}
+
 function replaceRoot(root: FilterGroup, next: FilterGroup) {
   for (const key of Object.keys(root)) {
     delete (root as unknown as Record<string, unknown>)[key]
@@ -78,7 +82,7 @@ export function setShortsExclusion(root: FilterGroup, exclude: boolean, hasFilte
         root.children.push({ ...shortsExclusion })
       }
     } else {
-      replaceRoot(root, { type: 'all', children: [{ ...shortsExclusion }, structuredClone({ ...root })] })
+      replaceRoot(root, { type: 'all', children: [{ ...shortsExclusion }, clone(root)] })
     }
     return true
   }
@@ -87,7 +91,7 @@ export function setShortsExclusion(root: FilterGroup, exclude: boolean, hasFilte
     root.children = root.children.filter((child) => !isShortsExclusion(child))
     const only = root.children.length === 1 ? root.children[0] : null
     if (only && only.type !== 'condition') {
-      replaceRoot(root, structuredClone({ ...only }))
+      replaceRoot(root, clone(only))
     }
   }
   return root.children.length > 0
