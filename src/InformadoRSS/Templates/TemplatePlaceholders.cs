@@ -1,29 +1,42 @@
 using System.Globalization;
 using System.Text;
 using InformadoRSS.Core;
+using InformadoRSS.Sources;
 
 namespace InformadoRSS.Templates;
 
 /// <summary>
-/// Expands <c>{{name}}</c> tokens with values from a <see cref="FeedItem"/>. Names are case-insensitive and may be
-/// surrounded by spaces. Unknown or missing values expand to an empty string; an unclosed <c>{{</c> is kept as text.
+/// Expands <c>{{name}}</c> and <c>{{name:argument}}</c> tokens with values from a <see cref="FeedItem"/>. Names are
+/// case-insensitive and may be surrounded by spaces. Unknown or missing values expand to an empty string; an unclosed
+/// <c>{{</c> is kept as text.
 /// </summary>
+/// <remarks>
+/// <c>{{description:N}}</c> and <c>{{intro:N}}</c> cut the text to at most N characters at a word boundary, ending in
+/// an ellipsis. <c>{{intro}}</c> is the first paragraph of the description. <c>{{image}}</c> is the image the feed
+/// declares for the item, or else the first image of its content; <c>{{image:N}}</c> is the N-th image of the content
+/// (see <see cref="FeedItem.ContentImageUrls"/>). <c>{{feed}}</c> is the title of the feed.
+/// </remarks>
 public static class TemplatePlaceholders
 {
     private const string Open = "{{";
     private const string Close = "}}";
     private const string CategoryName = "category";
+    private const string DescriptionName = "description";
+    private const string IntroName = "intro";
+    private const string ImageName = "image";
+    private const string ParagraphBreak = "\n\n";
 
     /// <summary>Every supported token, for help texts and error messages.</summary>
     public static IReadOnlyList<string> Supported { get; } =
     [
-        "{{title}}", "{{link}}", "{{author}}", "{{description}}", "{{image}}", "{{published}}",
-        "{{category}}", "{{category:<domain>}}",
+        "{{title}}", "{{link}}", "{{author}}", "{{feed}}", "{{description}}", "{{description:<length>}}",
+        "{{intro}}", "{{intro:<length>}}", "{{image}}", "{{image:<n>}}", "{{published}}", "{{category}}",
+        "{{category:<domain>}}",
     ];
 
     private static readonly HashSet<string> SimpleNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        "title", "link", "author", "description", "image", "published", CategoryName,
+        "title", "link", "author", "feed", DescriptionName, IntroName, ImageName, "published", CategoryName,
     };
 
     public static string Expand(string template, FeedItem item)
@@ -69,10 +82,54 @@ public static class TemplatePlaceholders
     /// <summary>Whether <paramref name="text"/> contains at least one token, known or not.</summary>
     public static bool ContainsToken(string text) => Tokens(text).Any();
 
-    private static bool IsKnown(string name, string? argument) =>
-        argument is null
-            ? SimpleNames.Contains(name)
-            : name.Equals(CategoryName, StringComparison.OrdinalIgnoreCase) && argument.Length > 0;
+    private static bool IsKnown(string name, string? argument)
+    {
+        if (argument is null)
+        {
+            return SimpleNames.Contains(name);
+        }
+
+        return name.ToLowerInvariant() switch
+        {
+            CategoryName => argument.Length > 0,
+            DescriptionName or IntroName => TryParseCount(argument, MessageLimits.EmbedDescription, out _),
+            ImageName => TryParseCount(argument, HtmlImages.MaxImages, out _),
+            _ => false,
+        };
+    }
+
+    private static bool TryParseCount(string argument, int max, out int count) =>
+        int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out count) && count >= 1 && count <= max;
+
+    private static string Shorten(string? text, string? argument)
+    {
+        if (text is null)
+        {
+            return string.Empty;
+        }
+
+        return argument is not null && TryParseCount(argument, MessageLimits.EmbedDescription, out var length)
+            ? MessageLimits.TruncateAtWord(text, length)
+            : text;
+    }
+
+    private static string? FirstParagraph(string? text)
+    {
+        var end = text?.IndexOf(ParagraphBreak, StringComparison.Ordinal) ?? -1;
+        return end < 0 ? text : text![..end];
+    }
+
+    private static string Image(FeedItem item, string? argument)
+    {
+        if (argument is null)
+        {
+            return item.ImageUrl ?? (item.ContentImageUrls.Count > 0 ? item.ContentImageUrls[0] : string.Empty);
+        }
+
+        return TryParseCount(argument, HtmlImages.MaxImages, out var position) && position <= item.ContentImageUrls.Count
+            ? item.ContentImageUrls[position - 1]
+            : string.Empty;
+    }
 
     private static string Value(string name, string? argument, FeedItem item)
     {
@@ -86,8 +143,10 @@ public static class TemplatePlaceholders
             "title" => item.Title ?? string.Empty,
             "link" => item.Link ?? string.Empty,
             "author" => item.Author ?? string.Empty,
-            "description" => item.DescriptionText ?? string.Empty,
-            "image" => item.ImageUrl ?? string.Empty,
+            "feed" => item.FeedTitle ?? string.Empty,
+            DescriptionName => Shorten(item.DescriptionText, argument),
+            IntroName => Shorten(FirstParagraph(item.DescriptionText), argument),
+            ImageName => Image(item, argument),
             "published" => item.Published?.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
                 ?? string.Empty,
             CategoryName => string.Join(", ", item.Categories
