@@ -166,6 +166,66 @@ export interface ItemSendResult {
   errors: string[]
 }
 
+export interface RenderedEmbedField {
+  name: string
+  value: string
+  inline?: boolean
+}
+
+export interface RenderedEmbed {
+  title: string | null
+  description: string | null
+  url: string | null
+  color: number | null
+  imageUrl: string | null
+  thumbnailUrl: string | null
+  footer: string | null
+  author: string | null
+  timestamp: string | null
+  fields?: RenderedEmbedField[] | null
+}
+
+/** A message as a route sends it, after its template, Discord's limits and truncation. */
+export interface RenderedMessage {
+  content: string
+  embed: RenderedEmbed | null
+}
+
+export interface RoutePreviewInput {
+  feedId: number
+  filter: FilterNode | null
+  template: MessageTemplate | null
+  count?: number
+  refresh?: boolean
+}
+
+export interface RoutePreviewItem {
+  id: string
+  title: string | null
+  link: string | null
+  published: string | null
+  tooOld: boolean
+  passes: boolean | null
+  filterError: string | null
+  message: RenderedMessage | null
+  renderError: string | null
+}
+
+export interface RoutePreview {
+  feedId: number
+  fetchedAt: string
+  maxItemAgeSeconds: number
+  filterErrors: FieldError[]
+  templateErrors: FieldError[]
+  items: RoutePreviewItem[]
+}
+
+/** A current item of a feed, to send instead of the fixed test item. */
+export interface FeedItemRef {
+  feedId: number
+  itemId: string
+}
+
 export interface Setting {
   key: string
   label: string
@@ -268,6 +328,7 @@ export const api = {
   updateRoute: (routeId: number, input: RouteInput) => request<Route>('PUT', `/api/routes/${routeId}`, input),
   deleteRoute: (routeId: number) => request<null>('DELETE', `/api/routes/${routeId}`),
   validateRoute: (input: RouteInput) => request<RouteValidation>('POST', '/api/routes/validate', input),
+  previewRoute: (input: RoutePreviewInput) => request<RoutePreview>('POST', '/api/routes/preview', input),
 
   settings: () => request<Setting[]>('GET', '/api/settings'),
   updateSettings: (changes: Record<string, string | null>) => request<Setting[]>('PUT', '/api/settings', changes),
@@ -277,9 +338,11 @@ export const api = {
     request<Channel[]>('GET', `/api/discord/guilds/${id(guildId)}/channels${refresh ? '?refresh=true' : ''}`),
   permissions: (guildId: string, channelId: string) =>
     request<ChannelPermissions>('GET', `/api/discord/guilds/${id(guildId)}/channels/${id(channelId)}/permissions`),
-  testMessage: (channelId: string, template: MessageTemplate | null) =>
+  testMessage: (channelId: string, template: MessageTemplate | null, item?: FeedItemRef | null) =>
     request<{ channelId: string; messageId: string | null }>('POST', `/api/discord/channels/${id(channelId)}/test-message`, {
       templateJson: template === null ? null : JSON.stringify(template),
+      feedId: item?.feedId,
+      itemId: item?.itemId,
     }),
 }
 
