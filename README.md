@@ -8,9 +8,9 @@ It polls feeds, filters items per route and posts them to Discord channels throu
 
 ## Status
 
-In use since October 2026 as a replacement for MonitoRSS, running 19 feeds and about 30 routes on a home server in a single container (about 75 MiB of RAM and a 37 MB image). Feeds are polled, filtered per route and delivered to Discord or ntfy, with alerts for broken feeds and destinations. The web UI manages feeds, routes (filter builder, template editor, and a Discord server and channel picker that flags channels the bot cannot post in, including while it is timed out) and settings; it has no login and is meant for a trusted LAN.
+In use since October 2026 as a replacement for MonitoRSS, running 19 feeds and about 30 routes on a home server in a single container (about 75 MiB of RAM and a 37 MB image). Feeds are polled, filtered per route and delivered to Discord or ntfy, with alerts for broken feeds and destinations. The web UI manages feeds, routes (filter builder, template editor, a live Discord-style message preview, and a Discord server and channel picker that flags channels the bot cannot post in, including while it is timed out) and settings; it has no login and is meant for a trusted LAN.
 
-The UI talks to a JSON API under `/api`: `/api/feeds` (list with health, newest item and routes; create, read, replace, delete; `POST /api/feeds/validate` to check a URL without saving), `/api/feeds/{feedId}/routes` and `/api/routes/{id}` (plus `POST /api/routes/validate`), `/api/settings` (secrets such as the bot token are write-only), `/api/meta`, `/api/discord/...` and `/api/import/...`.
+The UI talks to a JSON API under `/api`: `/api/feeds` (list with health, newest item and routes; create, read, replace, delete; `POST /api/feeds/validate` to check a URL without saving), `/api/feeds/{feedId}/routes` and `/api/routes/{id}` (plus `POST /api/routes/validate` and `POST /api/routes/preview`), `/api/settings` (secrets such as the bot token are write-only), `/api/meta`, `/api/discord/...` and `/api/import/...`.
 
 ## Stack
 
@@ -58,6 +58,14 @@ Items are deduplicated by their id (`guid` or Atom `id`). Some feeds keep one en
 Items published more than `Scheduler:MaxItemAge` ago (default `7.00:00:00`, set it with the `Scheduler__MaxItemAge` environment variable) are marked as seen without being sent, so a long outage does not flood the channels when the service comes back. Items without a publication date are not affected.
 
 The feed page of the web UI has an Items section that fetches the feed and shows what each route did with every item. From there an item can be sent right away, to a chosen Discord channel or to the route destinations, without changing any state, or reset so that routes forget it and the next check treats it as new (for example after fixing a wrong publication date; an item still older than the maximum age is skipped again). The same actions are available at `GET /api/feeds/{id}/items`, `POST /api/feeds/{id}/items/send` and `POST /api/feeds/{id}/items/reset`.
+
+## Message preview
+
+The route editor shows the newest items of the feed (5 by default, up to 25) run through the filter and template being edited, before saving. Each item says whether it passes the filter or is too old to be sent, and the chosen one is drawn as a Discord message in the dark theme: bot header, Markdown text and the embed with its color bar, author, linked title, description, images, footer and timestamp. The preview updates a moment after the filter or template changes. The rendering happens on the server with the same filter evaluator and renderer the scheduler uses, so the text, limits and truncation are exactly what would be sent; only the Markdown drawing is an approximation of Discord's.
+
+The feed is fetched live, without touching its health or seen items, and the items are reused for 5 minutes so editing does not hit the feed on every change; the Reload feed button fetches it again. The chosen item can also be sent to any channel the bot can post in, without changing any state.
+
+The same preview is available at `POST /api/routes/preview` with `{"feedId":1,"filter":...,"template":...,"count":5,"refresh":false}`. `POST /api/discord/channels/{channelId}/test-message` accepts `feedId` and `itemId` next to `templateJson` to send a current feed item instead of the fixed test message.
 
 ## Alerts and ntfy
 

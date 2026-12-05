@@ -16,6 +16,7 @@ import {
 import DestinationEditor from '../components/DestinationEditor.vue'
 import ErrorList from '../components/ErrorList.vue'
 import FilterNodeEditor from '../components/FilterNodeEditor.vue'
+import RoutePreview from '../components/RoutePreview.vue'
 import TemplateEditor from '../components/TemplateEditor.vue'
 
 const props = defineProps<{ feedId?: string; routeId?: string }>()
@@ -45,6 +46,8 @@ const input = computed<RouteInput>(() => ({
   template: template.value,
   destinations: destinations.value.map((d) => ({ sink: d.sink, parameters: { ...d.parameters } })),
 }))
+
+const previewChannel = computed(() => destinations.value.find((d) => d.sink === 'discord')?.parameters ?? null)
 
 const generalErrors = computed(() => validation.value?.errors.filter((e) => !e.path.startsWith('$.destinations[')) ?? [])
 
@@ -198,6 +201,16 @@ onMounted(load)
         :errors="validation?.templateErrors ?? []"
         :placeholders="meta.placeholders"
         :default-content="meta.defaultTemplateContent"
+      />
+    </section>
+
+    <section v-if="ownerFeedId !== null" class="card">
+      <RoutePreview
+        :feed-id="ownerFeedId"
+        :filter="filtered ? filterRoot : null"
+        :template="template"
+        :channel="previewChannel"
+        :can-send="meta.sinks.includes('discord')"
       />
     </section>
 

@@ -1,11 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using InformadoRSS.Core;
 using InformadoRSS.Sinks.Discord;
+using InformadoRSS.Storage;
+using InformadoRSS.Tests.Scheduling;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using static InformadoRSS.Tests.Sinks.Discord.DiscordFixtures;
 
 namespace InformadoRSS.Tests.Sinks.Discord;
@@ -16,6 +20,8 @@ public sealed class DiscordEndpointsTests : IAsyncDisposable
 
     private readonly AppFactory _factory = new();
     private readonly FakeDiscordApi _api = new();
+    private readonly FakeSource _source = new();
+    private WebApplicationFactory<Program>? _app;
 
     public DiscordEndpointsTests()
     {
@@ -41,8 +47,12 @@ public sealed class DiscordEndpointsTests : IAsyncDisposable
             }
 
             builder.ConfigureTestServices(services =>
-                services.AddHttpClient<DiscordRestClient>().ConfigurePrimaryHttpMessageHandler(() => _api));
+            {
+                services.AddHttpClient<DiscordRestClient>().ConfigurePrimaryHttpMessageHandler(() => _api);
+                services.RemoveAll<ISource>().AddSingleton<ISource>(_source);
+            });
         });
+        _app = app;
         return app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
     }
 
@@ -53,6 +63,13 @@ public sealed class DiscordEndpointsTests : IAsyncDisposable
     }
 
     private static Uri Url(string path) => new(path, UriKind.Relative);
+
+    private async Task<long> AddFeedAsync()
+    {
+        var feed = await _app!.Services.GetRequiredService<IFeedStore>()
+            .AddAsync(new FeedSettings(new Uri("https://example.com/feed.xml"), "Feed", TimeSpan.FromMinutes(10)), Cancel);
+        return feed.Id;
+    }
 
     [Fact]
     public async Task ListsGuilds()
@@ -134,6 +151,56 @@ public sealed class DiscordEndpointsTests : IAsyncDisposable
         Assert.Equal(DiscordEndpoints.TestItemTitle, embed.GetProperty("title").GetString());
         Assert.Equal(DiscordEndpoints.TestItemLink, embed.GetProperty("url").GetString());
         Assert.Equal(5793266, embed.GetProperty("color").GetInt32());
+    }
+
+    [Fact]
+    public async Task SendsTestMessageWithAFeedItem()
+    {
+        using var client = CreateClient();
+        var feedId = await AddFeedAsync();
+        _source.ReturnsItems(PipelineHarness.Item("a", DateTimeOffset.UtcNow, "Godot 4.7"), PipelineHarness.Item("b", title: "Other"));
+        var request = new DiscordTestMessageRequest("""{"embed":{"title":"{{title}}","url":"{{link}}"}}""", feedId, "a");
+
+        using var response = await client.PostAsJsonAsync(Url($"/api/discord/channels/{GeneralId}/test-message"), request, Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var sent = JsonDocument.Parse(Assert.Single(_api.Requests).Body);
+        var embed = sent.RootElement.GetProperty("embeds")[0];
+        Assert.Equal("Godot 4.7", embed.GetProperty("title").GetString());
+        Assert.Equal("https://example.com/a", embed.GetProperty("url").GetString());
+    }
+
+    [Theory]
+    [InlineData(true, "gone", HttpStatusCode.NotFound, "item_not_found")]
+    [InlineData(false, "a", HttpStatusCode.NotFound, "item_not_found")]
+    [InlineData(true, null, HttpStatusCode.BadRequest, "invalid_body")]
+    public async Task FeedItemThatCannotBeFoundIsNotSent(bool knownFeed, string? itemId, HttpStatusCode expected, string error)
+    {
+        using var client = CreateClient();
+        var feedId = await AddFeedAsync();
+        _source.ReturnsItems(PipelineHarness.Item("a"));
+        var request = new DiscordTestMessageRequest(null, knownFeed ? feedId : feedId + 1, itemId);
+
+        using var response = await client.PostAsJsonAsync(Url($"/api/discord/channels/{GeneralId}/test-message"), request, Cancel);
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(error, (await ReadJsonAsync(response)).GetProperty("error").GetString());
+        Assert.Empty(_api.Requests);
+    }
+
+    [Fact]
+    public async Task FeedItemIsNotSentWhenTheFeedCannotBeRead()
+    {
+        using var client = CreateClient();
+        var feedId = await AddFeedAsync();
+        _source.Returns(new FeedFetchFailed(new FetchError(FetchErrorKind.Network, "boom")));
+
+        using var response = await client.PostAsJsonAsync(
+            Url($"/api/discord/channels/{GeneralId}/test-message"), new DiscordTestMessageRequest(null, feedId, "a"), Cancel);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal("fetch_failed", (await ReadJsonAsync(response)).GetProperty("error").GetString());
+        Assert.Empty(_api.Requests);
     }
 
     [Fact]

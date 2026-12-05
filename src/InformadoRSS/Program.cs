@@ -3,6 +3,7 @@ using InformadoRSS.Alerts;
 using InformadoRSS.Api;
 using InformadoRSS.Backups;
 using InformadoRSS.Import;
+using InformadoRSS.Preview;
 using InformadoRSS.Scheduling;
 using InformadoRSS.Sinks.Discord;
 using InformadoRSS.Sinks.Ntfy;
@@ -41,6 +42,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddStorage();
 builder.Services.AddRssAtomSource();
 builder.Services.AddTemplates();
+builder.Services.AddPreview();
 builder.Services.AddDiscordSink();
 builder.Services.AddDiscordDirectory();
 builder.Services.AddNtfySink();
