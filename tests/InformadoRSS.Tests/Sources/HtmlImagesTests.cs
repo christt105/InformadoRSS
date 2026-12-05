@@ -46,6 +46,7 @@ public sealed class HtmlImagesTests
     [InlineData("""<img src="https://example.org/pixel.jpg">""", "https://example.org/pixel.jpg")]
     [InlineData("""<img src=cover.png>""", "https://example.org/posts/hello/cover.png")]
     [InlineData("""<img src="/media/cover.png">""", "https://example.org/media/cover.png")]
+    [InlineData("""<img src="//cdn.example.org/cover.png">""", "https://cdn.example.org/cover.png")]
     [InlineData("""<img src="data:image/gif;base64,R0l=" data-src="https://cdn.example.org/lazy.jpg">""", "https://cdn.example.org/lazy.jpg")]
     public void KeepsContentImages(string html, string expected)
     {
