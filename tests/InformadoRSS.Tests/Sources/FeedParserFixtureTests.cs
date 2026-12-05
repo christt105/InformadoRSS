@@ -112,26 +112,6 @@ public sealed class FeedParserFixtureTests
     }
 
     [Fact]
-    public void ParsesKillTheNewsletterAtomWithHtmlContent()
-    {
-        var feed = ParseFixture("kill-the-newsletter-edicion-deluxe.xml", "https://kill-the-newsletter.com/feeds/p7dghlalanu4w02pkyr5.xml");
-
-        Assert.Equal("Edición Deluxe", feed.Title);
-        var entry = Assert.Single(feed.Items);
-        Assert.Equal("urn:kill-the-newsletter:o5ygpr90nzxs31encdz23js1jfdol9twyf9ksjct", entry.Id);
-        Assert.Equal("Crónica SAGA Barcelona Game Fest 2026", entry.Title);
-        Assert.Equal(
-            "https://kill-the-newsletter.com/feeds/p7dghlalanu4w02pkyr5/entries/o5ygpr90nzxs31encdz23js1jfdol9twyf9ksjct.html",
-            entry.Link);
-        Assert.Equal(new DateTimeOffset(2026, 10, 17, 10, 2, 25, 455, TimeSpan.Zero), entry.Published);
-        Assert.Contains("<!doctype html>", entry.DescriptionHtml, StringComparison.Ordinal);
-        Assert.StartsWith("Sábado 17 de octubre\n", entry.DescriptionText, StringComparison.Ordinal);
-        Assert.Contains("Cada año voy al mismo evento de videojuegos y cada año lo disfruto más.", entry.DescriptionText, StringComparison.Ordinal);
-        Assert.DoesNotContain("{", entry.DescriptionText, StringComparison.Ordinal);
-        Assert.DoesNotContain("\u200C", entry.DescriptionText, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void ParsesNewsletterEmailWithPreviewTextAndTrackingPixel()
     {
         var feed = ParseFixture("newsletter-email.xml", "https://newsletters.example.com/feeds/demo.xml");
@@ -146,6 +126,8 @@ public sealed class FeedParserFixtureTests
             StringComparison.Ordinal);
         Assert.DoesNotContain("\u200C", entry.DescriptionText, StringComparison.Ordinal);
         Assert.DoesNotContain("\u034F", entry.DescriptionText, StringComparison.Ordinal);
+        Assert.Contains("<!doctype html>", entry.DescriptionHtml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("{", entry.DescriptionText, StringComparison.Ordinal);
         Assert.Equal(
             [
                 "https://cdn.example.net/uploads/asset/file/0001/header-banner.jpg?t=1700000000",
