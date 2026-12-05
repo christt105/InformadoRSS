@@ -7,5 +7,5 @@ public static class ApplicationApi
     /// <see cref="SettingsEndpoints"/> and <see cref="MetaEndpoints"/>. Requires the storage, source and scheduler services.
     /// </summary>
     public static IEndpointRouteBuilder MapApplicationApi(this IEndpointRouteBuilder endpoints) =>
-        endpoints.MapFeedApi().MapFeedItemApi().MapRouteApi().MapSettingsApi().MapMetaApi();
+        endpoints.MapFeedApi().MapFeedItemApi().MapRouteApi().MapSettingsApi().MapMetaApi().MapYouTubeApi();
 }

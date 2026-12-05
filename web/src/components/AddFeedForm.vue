@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { api, ApiRequestError, errorMessage, type Feed, type FeedValidation, type FieldError } from '../api'
 import { dateTime } from '../format'
+import { looksLikeYouTubeInput } from '../youtube'
 import ErrorList from './ErrorList.vue'
 
 const emit = defineEmits<{ added: [feed: Feed] }>()
@@ -12,11 +13,13 @@ const minutes = ref(10)
 const checking = ref(false)
 const saving = ref(false)
 const preview = ref<FeedValidation | null>(null)
+const channel = ref<string | null>(null)
 const error = ref<string | null>(null)
 const fieldErrors = ref<FieldError[]>([])
 
 function reset() {
   preview.value = null
+  channel.value = null
   error.value = null
   fieldErrors.value = []
 }
@@ -25,10 +28,17 @@ async function check() {
   reset()
   checking.value = true
   try {
+    let resolvedTitle: string | null = null
+    if (looksLikeYouTubeInput(url.value)) {
+      const resolved = await api.resolveYouTube(url.value)
+      url.value = resolved.feedUrl
+      resolvedTitle = resolved.title
+      channel.value = resolved.title ?? resolved.channelId
+    }
     preview.value = await api.validateFeed(url.value)
     url.value = preview.value.url
     if (!name.value.trim()) {
-      name.value = preview.value.title ?? ''
+      name.value = resolvedTitle ?? preview.value.title ?? ''
     }
   } catch (e) {
     error.value = errorMessage(e)
@@ -61,14 +71,15 @@ async function add() {
     <h2>Add a feed</h2>
     <label>
       Feed URL
-      <input v-model="url" type="url" required placeholder="https://example.com/feed.xml" @input="reset" />
+      <input v-model="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" required placeholder="https://example.com/feed.xml, @youtubehandle or a YouTube link" @input="reset" />
     </label>
     <div v-if="!preview" class="row">
       <button class="primary" type="submit" :disabled="checking || !url.trim()">{{ checking ? 'Checking...' : 'Check' }}</button>
-      <span class="muted">The feed is downloaded and parsed before it is added.</span>
+      <span class="muted">The feed is downloaded and parsed before it is added. YouTube handles and links are turned into the channel feed.</span>
     </div>
     <template v-if="preview">
       <div class="notice">
+        <p v-if="channel" style="margin: 0 0 0.5rem">YouTube channel <strong>{{ channel }}</strong>, feed <code>{{ url }}</code></p>
         <strong class="ok">Valid feed</strong>: {{ preview.title ?? 'untitled' }}, {{ preview.itemCount }} item{{ preview.itemCount === 1 ? '' : 's' }}.
         <ul>
           <li v-for="item in preview.items" :key="item.id">

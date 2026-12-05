@@ -21,4 +21,6 @@ namespace InformadoRSS.Api;
 [JsonSerializable(typeof(IReadOnlyList<SettingResponse>))]
 [JsonSerializable(typeof(Dictionary<string, string?>))]
 [JsonSerializable(typeof(MetaResponse))]
+[JsonSerializable(typeof(YouTubeResolveRequest))]
+[JsonSerializable(typeof(YouTubeResolveResponse))]
 internal sealed partial class ApiJsonContext : JsonSerializerContext;

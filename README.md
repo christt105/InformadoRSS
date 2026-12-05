@@ -53,6 +53,12 @@ dotnet publish src/InformadoRSS -c Release -r linux-x64 -o out
 
 Items are deduplicated by their id (`guid` or Atom `id`). Some feeds keep one entry per thing and rewrite it in place: a MyAnimeList list feed (`rss.php?type=rw&u=<user>`) has one entry per anime whose description goes from `Watching - 1 of 12 episodes` to `Completed - 12 of 12 episodes`, so the change is never sent. A feed can set an identity pattern, a regular expression over the plain-text description whose first match is appended to the item id. With `^[^-]+` on a MyAnimeList feed, each status (`Watching`, `Completed`, `Dropped`, ...) is a new item while episode progress inside a status is not. Changing the pattern marks the items currently in the feed as seen without sending them.
 
+## YouTube channels
+
+In the add feed form, paste a `@handle`, a channel URL (`/channel/UC...`, `/@handle`, `/c/name`, `/user/name`) or the URL of a video, Short or live stream (`watch?v=`, `youtu.be/`, `/shorts/`) and Check turns it into the channel feed `https://www.youtube.com/feeds/videos.xml?channel_id=UC...` and shows the channel name. A `/channel/UC...` URL needs no request; the other forms read the YouTube page (with a consent cookie, so the EU consent page is skipped) to find the channel id. The same lookup is available at `POST /api/youtube/resolve` with `{"input": "@handle"}`, which answers `{"channelId", "title", "feedUrl"}`, `404 not_found` when YouTube has no such channel and `422 youtube_unresolved` for unrecognised input or a page without a channel.
+
+Entries of these feeds link Shorts as `https://www.youtube.com/shorts/<id>` and normal videos as `https://www.youtube.com/watch?v=<id>`. On the route editor of a YouTube channel feed, the Exclude Shorts checkbox adds the condition "link does not contain `/shorts/`" to the route filter, combined with AND with any existing filter, and removes it again when unchecked. It is an ordinary filter condition, so it can also be edited by hand.
+
 ## Old items and manual sends
 
 Items published more than `Scheduler:MaxItemAge` ago (default `7.00:00:00`, set it with the `Scheduler__MaxItemAge` environment variable) are marked as seen without being sent, so a long outage does not flood the channels when the service comes back. Items without a publication date are not affected.
