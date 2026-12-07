@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using InformadoRSS.Core;
+using InformadoRSS.Preview;
+using InformadoRSS.Storage;
 using InformadoRSS.Templates;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +16,8 @@ public static class DiscordEndpoints
 
     /// <summary>
     /// Maps the destination picker endpoints under <c>/api/discord</c>: guilds, channels, the bot's permissions in a
-    /// channel and a test message. Requires <see cref="DiscordDirectoryServiceCollectionExtensions.AddDiscordDirectory"/>.
+    /// channel and a test message, with a fixed test item or a current feed item. Requires
+    /// <see cref="DiscordDirectoryServiceCollectionExtensions.AddDiscordDirectory"/> and, for feed items, <c>AddPreview</c>.
     /// </summary>
     public static IEndpointRouteBuilder MapDiscordApi(this IEndpointRouteBuilder endpoints)
     {
@@ -83,6 +86,8 @@ public static class DiscordEndpoints
         [FromServices] DiscordRestClient client,
         [FromServices] IMessageRenderer renderer,
         [FromServices] TimeProvider timeProvider,
+        [FromServices] IFeedStore feeds,
+        [FromServices] PreviewFeedReader reader,
         CancellationToken cancellationToken)
     {
         if (!SnowflakeComparer.IsSnowflake(channelId))
@@ -114,7 +119,19 @@ public static class DiscordEndpoints
                 new DiscordEndpointError("invalid_template", "the template is not valid", TemplateErrors: template.Errors));
         }
 
-        var message = renderer.Render(templateJson, TestItem(timeProvider.GetUtcNow()));
+        var item = TestItem(timeProvider.GetUtcNow());
+        if (request?.FeedId is not null || request?.ItemId is not null)
+        {
+            var (feedItem, failure) = await FindItemAsync(request, feeds, reader, cancellationToken);
+            if (feedItem is null)
+            {
+                return failure!;
+            }
+
+            item = feedItem;
+        }
+
+        var message = renderer.Render(templateJson, item);
         var response = await client.CreateMessageAsync(channelId, DiscordSink.ToPayload(message), cancellationToken);
         if (!response.IsSuccess)
         {
@@ -124,6 +141,35 @@ public static class DiscordEndpoints
         return TypedResults.Json(
             new DiscordTestMessageResponse(channelId, ReadMessageId(response.Body)),
             AppJsonContext.Default.DiscordTestMessageResponse);
+    }
+
+    private static async Task<(FeedItem? Item, IResult? Failure)> FindItemAsync(
+        DiscordTestMessageRequest request, IFeedStore feeds, PreviewFeedReader reader, CancellationToken cancellationToken)
+    {
+        if (request.FeedId is not { } feedId || string.IsNullOrEmpty(request.ItemId))
+        {
+            return (null, Error(
+                HttpStatusCode.BadRequest,
+                new DiscordEndpointError("invalid_body", "feedId and itemId must be given together to send a feed item")));
+        }
+
+        var feed = await feeds.GetAsync(feedId, cancellationToken);
+        if (feed is null)
+        {
+            return (null, Error(HttpStatusCode.NotFound, new DiscordEndpointError("item_not_found", $"there is no feed {feedId}")));
+        }
+
+        var (items, error) = await reader.ReadAsync(feed, false, cancellationToken);
+        if (items is null)
+        {
+            return (null, Error(
+                HttpStatusCode.UnprocessableEntity, new DiscordEndpointError("fetch_failed", $"could not read the feed: {error}")));
+        }
+
+        var item = items.Items.FirstOrDefault(candidate => candidate.Id == request.ItemId);
+        return item is null
+            ? (null, Error(HttpStatusCode.NotFound, new DiscordEndpointError("item_not_found", "the feed no longer has that item")))
+            : (item, null);
     }
 
     private static FeedItem TestItem(DateTimeOffset now) =>

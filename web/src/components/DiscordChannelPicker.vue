@@ -1,11 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { api, ApiRequestError, errorMessage, type Channel, type ChannelPermissions, type Guild, type MessageTemplate } from '../api'
+import {
+  api,
+  ApiRequestError,
+  errorMessage,
+  type Channel,
+  type ChannelPermissions,
+  type FeedItemRef,
+  type Guild,
+  type MessageTemplate,
+} from '../api'
 import { loadChannels, loadGuilds } from '../discord'
 
-/** Picks a Discord server and channel, writing `guildId` and `channelId` into `parameters`, and checks the bot's permissions. */
-const props = defineProps<{ parameters: Record<string, string>; template: MessageTemplate | null }>()
+/**
+ * Picks a Discord server and channel, writing `guildId` and `channelId` into `parameters`, and checks the bot's permissions.
+ * The test button renders `template` with a fixed test item, or with `item` when given.
+ */
+const props = defineProps<{ parameters: Record<string, string>; template: MessageTemplate | null; item?: FeedItemRef | null }>()
 
 const guilds = ref<Guild[]>([])
 const channels = ref<Channel[]>([])
@@ -87,8 +99,8 @@ async function sendTest() {
   testing.value = true
   testResult.value = null
   try {
-    await api.testMessage(channelId.value, props.template)
-    testResult.value = 'Test message sent.'
+    await api.testMessage(channelId.value, props.template, props.item)
+    testResult.value = props.item ? 'Message sent.' : 'Test message sent.'
   } catch (e) {
     testResult.value = errorMessage(e)
   } finally {
@@ -108,6 +120,10 @@ onMounted(async () => {
 })
 watch(guildId, () => refreshChannels())
 watch(channelId, checkPermissions)
+watch(
+  () => props.item?.itemId,
+  () => (testResult.value = null),
+)
 </script>
 
 <template>
@@ -136,7 +152,9 @@ watch(channelId, checkPermissions)
     </div>
     <div class="row">
       <button class="small" type="button" @click="reload">Reload servers and channels</button>
-      <button class="small" type="button" :disabled="!channelId || testing" @click="sendTest">Send test message</button>
+      <button class="small" type="button" :disabled="!channelId || testing" @click="sendTest">
+        {{ item ? 'Send this item' : 'Send test message' }}
+      </button>
       <span v-if="testResult" class="muted">{{ testResult }}</span>
     </div>
     <p v-if="error" class="notice error">
