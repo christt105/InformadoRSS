@@ -67,8 +67,9 @@ public static class FeedParser
     private static ParsedFeed ParseRssChannel(XElement channel, XElement itemContainer, Uri? baseUri)
     {
         var ns = channel.Name.Namespace;
-        var items = itemContainer.Elements(ns + "item").Select(item => ParseRssItem(item, ns, baseUri)).ToList();
-        return new ParsedFeed(TextOf(channel.Element(ns + "title")), items);
+        var title = TextOf(channel.Element(ns + "title"));
+        var items = itemContainer.Elements(ns + "item").Select(item => ParseRssItem(item, ns, title, baseUri)).ToList();
+        return new ParsedFeed(title, items);
     }
 
     private static ParsedFeed ParseRdf(XElement root, Uri? baseUri)
@@ -78,7 +79,7 @@ public static class FeedParser
         return ParseRssChannel(channel, root, baseUri);
     }
 
-    private static FeedItem ParseRssItem(XElement item, XNamespace ns, Uri? baseUri)
+    private static FeedItem ParseRssItem(XElement item, XNamespace ns, string? feedTitle, Uri? baseUri)
     {
         var guidElement = item.Element(ns + "guid");
         var guid = TextOf(guidElement);
@@ -88,7 +89,8 @@ public static class FeedParser
             ?? (guidIsPermaLink ? AbsoluteHttpUrl(guid) : null);
 
         var title = TextOf(item.Element(ns + "title")) is { } rawTitle ? LatinComposition.Compose(rawTitle) : null;
-        var html = TextOf(item.Element(ns + "description")) ?? TextOf(item.Element(ContentNs + "encoded"));
+        var encoded = TextOf(item.Element(ContentNs + "encoded"));
+        var html = TextOf(item.Element(ns + "description")) ?? encoded;
         var (descriptionHtml, descriptionText) = html is not null
             ? (html, HtmlText.ToPlainText(html))
             : PlainDescription(FirstMedia(item, "description"));
@@ -118,18 +120,23 @@ public static class FeedParser
             Author: author,
             Published: published,
             Categories: categories,
-            ImageUrl: Resolve(image, baseUri));
+            ImageUrl: Resolve(image, baseUri))
+        {
+            ContentImageUrls = ContentImages(encoded ?? html, link, baseUri),
+            FeedTitle = feedTitle,
+        };
     }
 
     private static ParsedFeed ParseAtom(XElement feed, Uri? baseUri)
     {
         var ns = feed.Name.Namespace;
         var feedAuthor = AtomAuthor(feed, ns);
-        var items = feed.Elements(ns + "entry").Select(entry => ParseAtomEntry(entry, ns, feedAuthor, baseUri)).ToList();
-        return new ParsedFeed(AtomText(feed.Element(ns + "title")).Text, items);
+        var title = AtomText(feed.Element(ns + "title")).Text;
+        var items = feed.Elements(ns + "entry").Select(entry => ParseAtomEntry(entry, ns, feedAuthor, title, baseUri)).ToList();
+        return new ParsedFeed(title, items);
     }
 
-    private static FeedItem ParseAtomEntry(XElement entry, XNamespace ns, string? feedAuthor, Uri? baseUri)
+    private static FeedItem ParseAtomEntry(XElement entry, XNamespace ns, string? feedAuthor, string? feedTitle, Uri? baseUri)
     {
         var links = entry.Elements(ns + "link").ToList();
         var link = links
@@ -174,7 +181,22 @@ public static class FeedParser
             Author: AtomAuthor(entry, ns) ?? feedAuthor,
             Published: published,
             Categories: categories,
-            ImageUrl: Resolve(MediaImage(entry) ?? enclosureImage, baseUri));
+            ImageUrl: Resolve(MediaImage(entry) ?? enclosureImage, baseUri))
+        {
+            ContentImageUrls = ContentImages(content.Html ?? summary.Html, link, baseUri),
+            FeedTitle = feedTitle,
+        };
+    }
+
+    private static IReadOnlyList<string> ContentImages(string? html, string? link, Uri? baseUri)
+    {
+        if (html is null)
+        {
+            return [];
+        }
+
+        var imageBase = link is not null && Uri.TryCreate(link, UriKind.Absolute, out var linkUri) ? linkUri : baseUri;
+        return HtmlImages.Extract(html, imageBase);
     }
 
     private static string? AtomAuthor(XElement parent, XNamespace ns)

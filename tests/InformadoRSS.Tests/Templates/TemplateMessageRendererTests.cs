@@ -93,6 +93,56 @@ public sealed class TemplateMessageRendererTests
     }
 
     [Fact]
+    public void NewsletterEmbedUsesPreviewTextAndFirstArticleImage()
+    {
+        const string Template = """
+            {"embed":{"title":"{{title}}","url":"{{link}}","description":"{{intro:300}}","image":"{{image:2}}",
+            "footer":"{{feed}}","color":3612126,"timestamp":true}}
+            """;
+        using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Sources", "Fixtures", "newsletter-email.xml"));
+        var items = FeedParser.Parse(stream, new Uri("https://newsletters.example.com/feeds/demo.xml")).Items;
+
+        var embed = Assert.IsType<RenderedEmbed>(Renderer.Render(Template, items[0]).Embed);
+        var textOnly = Assert.IsType<RenderedEmbed>(Renderer.Render(Template, items[1]).Embed);
+
+        Assert.Equal("Reglas nuevas en la tienda", embed.Title);
+        Assert.Equal("https://newsletters.example.com/feeds/demo/entries/entry-2.html", embed.Url);
+        Assert.Equal(
+            "Steam cambia sus reglas, un estudio indie anuncia secuela y llegan los lanzamientos de la semana",
+            embed.Description);
+        Assert.Equal("https://cdn.example.net/uploads/asset/file/0002/store-rules.jpg?t=1700000100", embed.ImageUrl);
+        Assert.Equal("Weekly Pixels", embed.Footer);
+        Assert.Equal(new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.Zero), embed.Timestamp);
+        Assert.Equal("Un número corto sin imágenes", textOnly.Description);
+        Assert.Null(textOnly.ImageUrl);
+    }
+
+    [Fact]
+    public void BlogEmbedFallsBackToContentImageAndDropsMissingFields()
+    {
+        const string Template = """
+            {"embed":{"author":"{{author}}","title":"{{title}}","url":"{{link}}","description":"{{description:280}}",
+            "image":"{{image}}","footer":"{{feed}}","color":5793266,"timestamp":true}}
+            """;
+        var withContentImage = Item(description: new string('w', 10) + " " + string.Join(' ', Enumerable.Repeat("word", 100))) with
+        {
+            ContentImageUrls = ["https://example.org/inline.png"],
+        };
+
+        var embed = Assert.IsType<RenderedEmbed>(Renderer.Render(Template, withContentImage).Embed);
+        var bare = Assert.IsType<RenderedEmbed>(Renderer.Render(Template, Item()).Embed);
+
+        Assert.Equal("https://example.org/inline.png", embed.ImageUrl);
+        Assert.True(embed.Description!.Length <= 280);
+        Assert.EndsWith("word…", embed.Description, StringComparison.Ordinal);
+        Assert.Equal("Hello", bare.Title);
+        Assert.Null(bare.Description);
+        Assert.Null(bare.ImageUrl);
+        Assert.Null(bare.Author);
+        Assert.Null(bare.Footer);
+    }
+
+    [Fact]
     public void ExpandsEveryPlaceholder()
     {
         var item = Item(
@@ -114,9 +164,9 @@ public sealed class TemplateMessageRendererTests
     [Fact]
     public void UnknownAndMissingPlaceholdersBecomeEmpty()
     {
-        var message = Renderer.Render("""{"content":"[{{feed}}][{{author}}][{{category:nope}}] {{ unclosed"}""", Item());
+        var message = Renderer.Render("""{"content":"[{{nope}}][{{author}}][{{category:nope}}][{{feed}}][{{image:2}}] {{ unclosed"}""", Item());
 
-        Assert.Equal("[][][] {{ unclosed", message.Content);
+        Assert.Equal("[][][][][] {{ unclosed", message.Content);
     }
 
     [Fact]
