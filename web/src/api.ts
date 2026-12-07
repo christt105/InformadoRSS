@@ -100,6 +100,12 @@ export interface RouteValidation {
   templateErrors: FieldError[]
 }
 
+export interface YouTubeChannel {
+  channelId: string
+  title: string | null
+  feedUrl: string
+}
+
 export interface Feed {
   id: number
   url: string
@@ -315,6 +321,7 @@ export const api = {
   createFeed: (input: FeedInput) => request<Feed>('POST', '/api/feeds', input),
   updateFeed: (feedId: number, input: FeedInput) => request<Feed>('PUT', `/api/feeds/${feedId}`, input),
   deleteFeed: (feedId: number) => request<null>('DELETE', `/api/feeds/${feedId}`),
+  resolveYouTube: (input: string) => request<YouTubeChannel>('POST', '/api/youtube/resolve', { input }),
   validateFeed: (url: string) => request<FeedValidation>('POST', '/api/feeds/validate', { url }),
 
   feedItems: (feedId: number) => request<FeedItems>('GET', `/api/feeds/${feedId}/items`),

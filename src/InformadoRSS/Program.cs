@@ -10,6 +10,8 @@ using InformadoRSS.Sinks.Ntfy;
 using InformadoRSS.Sources;
 using InformadoRSS.Storage;
 using InformadoRSS.Templates;
+using InformadoRSS.Web;
+using InformadoRSS.YouTube;
 
 if (args.Length > 0 && args[0] == HealthCheckCommand.Flag)
 {
@@ -41,6 +43,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 builder.Services.AddStorage();
 builder.Services.AddRssAtomSource();
+builder.Services.AddYouTubeResolver();
 builder.Services.AddTemplates();
 builder.Services.AddPreview();
 builder.Services.AddDiscordSink();
@@ -55,8 +58,7 @@ var app = builder.Build();
 
 await app.Services.MigrateDatabaseAsync();
 
-app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseWebUi();
 
 app.MapGet("/health", () => new HealthResponse("ok", AppInfo.Version));
 app.MapDiscordApi();
@@ -64,7 +66,7 @@ app.MapImportApi();
 app.MapApplicationApi();
 
 app.Map("/api/{**path}", () => Results.NotFound());
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html", PrecompressedAssets.Options());
 
 await app.RunAsync();
 return 0;

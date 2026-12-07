@@ -67,6 +67,51 @@ public sealed class FeedParserTests
     }
 
     [Fact]
+    public void RssContentImagesComeFromTheFullContentAndResolveAgainstTheItemLink()
+    {
+        const string xml = """
+            <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Blog</title>
+              <item>
+                <title>A</title><link>https://example.org/posts/a/</link>
+                <description>&lt;p&gt;Short&lt;img src="teaser.jpg"&gt;&lt;/p&gt;</description>
+                <content:encoded><![CDATA[<img src="https://example.org/pixel.gif"><img src="cover.png"><p>Long</p><img src="/img/b.jpg">]]></content:encoded>
+              </item>
+              <item><title>B</title><description>No images</description></item>
+            </channel></rss>
+            """;
+
+        var items = Parse(xml, new Uri("https://example.org/feed.xml")).Items;
+
+        Assert.Equal(["https://example.org/posts/a/cover.png", "https://example.org/img/b.jpg"], items[0].ContentImageUrls);
+        Assert.Empty(items[1].ContentImageUrls);
+        Assert.All(items, item => Assert.Equal("Blog", item.FeedTitle));
+    }
+
+    [Fact]
+    public void AtomContentImagesPreferContentOverSummary()
+    {
+        const string xml = """
+            <feed xmlns="http://www.w3.org/2005/Atom"><title type="html">Fish &amp;amp; Chips</title>
+              <entry>
+                <id>1</id><title>A</title><link href="https://example.org/a"/>
+                <summary type="html">&lt;img src="https://example.org/summary.jpg"&gt;</summary>
+                <content type="html">&lt;img src="https://example.org/content.jpg"&gt;</content>
+              </entry>
+              <entry>
+                <id>2</id><title>B</title>
+                <summary type="html">&lt;img src="https://example.org/only-summary.jpg"&gt;</summary>
+              </entry>
+            </feed>
+            """;
+
+        var items = Parse(xml).Items;
+
+        Assert.Equal(["https://example.org/content.jpg"], items[0].ContentImageUrls);
+        Assert.Equal(["https://example.org/only-summary.jpg"], items[1].ContentImageUrls);
+        Assert.All(items, item => Assert.Equal("Fish & Chips", item.FeedTitle));
+    }
+
+    [Fact]
     public void AtomPrefersAlternateHtmlLinkAndCategoryScheme()
     {
         const string xml = """

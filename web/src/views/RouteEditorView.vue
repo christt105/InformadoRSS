@@ -18,12 +18,14 @@ import ErrorList from '../components/ErrorList.vue'
 import FilterNodeEditor from '../components/FilterNodeEditor.vue'
 import RoutePreview from '../components/RoutePreview.vue'
 import TemplateEditor from '../components/TemplateEditor.vue'
+import { hasShortsExclusion, isYouTubeChannelFeed, setShortsExclusion } from '../youtube'
 
 const props = defineProps<{ feedId?: string; routeId?: string }>()
 const router = useRouter()
 
 const meta = ref<Meta | null>(null)
 const feedName = ref('')
+const feedUrl = ref('')
 const ownerFeedId = ref<number | null>(props.feedId ? Number(props.feedId) : null)
 const loaded = ref(false)
 const loadError = ref<string | null>(null)
@@ -47,6 +49,13 @@ const input = computed<RouteInput>(() => ({
   destinations: destinations.value.map((d) => ({ sink: d.sink, parameters: { ...d.parameters } })),
 }))
 
+const showShortsOption = computed(() => isYouTubeChannelFeed(feedUrl.value))
+const excludeShorts = computed({
+  get: () => filtered.value && hasShortsExclusion(filterRoot),
+  set: (exclude: boolean) => {
+    filtered.value = setShortsExclusion(filterRoot, exclude, filtered.value)
+  },
+})
 const previewChannel = computed(() => destinations.value.find((d) => d.sink === 'discord')?.parameters ?? null)
 
 const generalErrors = computed(() => validation.value?.errors.filter((e) => !e.path.startsWith('$.destinations[')) ?? [])
@@ -114,7 +123,9 @@ async function load() {
       addDestination()
     }
     if (ownerFeedId.value !== null) {
-      feedName.value = (await api.feed(ownerFeedId.value)).name
+      const feed = await api.feed(ownerFeedId.value)
+      feedName.value = feed.name
+      feedUrl.value = feed.url
     }
     loaded.value = true
   } catch (e) {
@@ -184,6 +195,10 @@ onMounted(load)
         <label class="check"><input v-model="filtered" type="radio" :value="false" /> Send every item</label>
         <label class="check"><input v-model="filtered" type="radio" :value="true" /> Only items that match</label>
       </div>
+      <label v-if="showShortsOption" class="check">
+        <input v-model="excludeShorts" type="checkbox" /> Exclude Shorts
+        <span class="muted">(skips videos whose link contains <code>/shorts/</code>)</span>
+      </label>
       <template v-if="filtered">
         <FilterNodeEditor :node="filterRoot" root />
         <p class="muted">
