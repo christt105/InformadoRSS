@@ -10,4 +10,14 @@ public sealed record FeedItem(
     string? Author,
     DateTimeOffset? Published,
     IReadOnlyList<FeedCategory> Categories,
-    string? ImageUrl);
+    string? ImageUrl)
+{
+    /// <summary>
+    /// Images of the item's HTML in document order, without duplicates, tracking pixels and icons. See
+    /// <see cref="Sources.HtmlImages"/>.
+    /// </summary>
+    public IReadOnlyList<string> ContentImageUrls { get; init; } = [];
+
+    /// <summary>Title the feed document declares for itself.</summary>
+    public string? FeedTitle { get; init; }
+}

@@ -15,8 +15,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: MessageTemplate | null] }>()
 
-const domainToken = '{{category:<domain>}}'
-const typeToken = '{{category:type}}'
+const argumentExamples = ['{{category:type}}', '{{description:200}}', '{{image:2}}']
 
 type TextField ='content' | 'title' | 'description' | 'url' | 'image' | 'thumbnail' | 'footer' | 'author'
 
@@ -48,6 +47,7 @@ const embedFields: { key: Exclude<TextField, 'content'>; label: string; multilin
 ]
 
 const chips = computed(() => props.placeholders.filter((token) => !token.includes('<')))
+const argumentTokens = computed(() => props.placeholders.filter((token) => token.includes('<')))
 
 const focused = ref<{ key: TextField; element: HTMLInputElement | HTMLTextAreaElement }>()
 
@@ -116,8 +116,17 @@ watch(value, (template) => emit('update:modelValue', template), { deep: true })
           </button>
         </span>
         <span>
-          <code v-text="domainToken"></code> lists only categories with that domain, e.g.
-          <code v-text="typeToken"></code>. Markdown works in the text.
+          Also with an argument:
+          <template v-for="(token, index) in argumentTokens" :key="token">
+            <code v-text="token"></code>{{ index < argumentTokens.length - 1 ? ', ' : '. ' }}
+          </template>
+          A domain keeps only the categories with that domain, a length cuts the text at a word, and
+          <code>n</code> picks the n-th image of the item content, e.g.
+          <template v-for="(token, index) in argumentExamples" :key="token">
+            <code v-text="token"></code>{{ index < argumentExamples.length - 1 ? ', ' : '. ' }}
+          </template>
+          <code v-text="'{{intro}}'"></code> is the first paragraph, and <code v-text="'{{image}}'"></code> falls back
+          to the first content image. Markdown works in the text.
         </span>
       </div>
       <label>

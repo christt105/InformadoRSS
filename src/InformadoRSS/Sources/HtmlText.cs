@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Net;
 using System.Text;
 
@@ -6,6 +7,13 @@ namespace InformadoRSS.Sources;
 /// <summary>Dependency-free conversion of feed HTML into readable plain text.</summary>
 public static class HtmlText
 {
+    private const char ZeroWidthJoiner = '\u200D';
+
+    private static readonly SearchValues<char> InvisibleCharacters = SearchValues.Create(
+        "\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B\u200C\u200D\u200E\u200F"
+        + "\u202A\u202B\u202C\u202D\u202E\u2060\u2061\u2062\u2063\u2064\u2066\u2067\u2068\u2069"
+        + "\u206A\u206B\u206C\u206D\u206E\u206F\u3164\uFEFF\uFFA0");
+
     private static readonly HashSet<string> LineBreakTags = new(StringComparer.OrdinalIgnoreCase)
     {
         "address", "article", "aside", "br", "dd", "div", "dl", "dt", "figcaption", "figure", "footer",
@@ -24,7 +32,8 @@ public static class HtmlText
 
     /// <summary>
     /// Removes tags, comments and the content of non-visible elements (<c>script</c>, <c>style</c>, <c>head</c>...),
-    /// decodes entities, collapses whitespace, and turns block-level elements into line breaks.
+    /// decodes entities, removes invisible characters (see <see cref="RemoveInvisible"/>), collapses whitespace, and
+    /// turns block-level elements into line breaks.
     /// </summary>
     public static string ToPlainText(string html)
     {
@@ -82,21 +91,24 @@ public static class HtmlText
         return NormalizeLines(text.ToString());
     }
 
-    /// <summary>Collapses runs of spaces and tabs, trims every line and keeps at most one empty line in a row.</summary>
+    /// <summary>
+    /// Removes invisible characters, collapses runs of spaces and tabs, trims every line and keeps at most one empty
+    /// line in a row.
+    /// </summary>
     public static string NormalizeText(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
 
         var builder = new StringBuilder(text.Length);
         var pendingSpace = false;
-        foreach (var c in text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n'))
+        foreach (var c in RemoveInvisible(text).Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n'))
         {
             if (c == '\n')
             {
                 builder.Append('\n');
                 pendingSpace = false;
             }
-            else if (IsBlank(c))
+            else if (char.IsWhiteSpace(c))
             {
                 pendingSpace = true;
             }
@@ -113,6 +125,35 @@ public static class HtmlText
         }
 
         return NormalizeLines(builder.ToString());
+    }
+
+    /// <summary>
+    /// Removes characters that take no space on screen: zero-width spaces, non-joiners and word joiners, soft hyphens,
+    /// the combining grapheme joiner, byte order marks, bidirectional marks and Hangul fillers. A zero-width joiner is
+    /// kept between two visible characters, where it builds emoji sequences.
+    /// </summary>
+    public static string RemoveInvisible(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        if (!text.AsSpan().ContainsAny(InvisibleCharacters))
+        {
+            return text;
+        }
+
+        var builder = new StringBuilder(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (c == ZeroWidthJoiner ? !JoinsVisibleCharacters(text, i) : InvisibleCharacters.Contains(c))
+            {
+                continue;
+            }
+
+            builder.Append(c);
+        }
+
+        return builder.ToString();
     }
 
     /// <summary>Escapes plain text so it can be embedded in HTML, turning line breaks into <c>&lt;br&gt;</c>.</summary>
@@ -137,10 +178,14 @@ public static class HtmlText
         return builder.ToString();
     }
 
-    private static bool IsBlank(char c) =>
-        char.IsWhiteSpace(c) || c is '\u00AD' or '\u034F' or '\u200B' or '\u200C' or '\u2060' or '\uFEFF';
+    private static bool JoinsVisibleCharacters(string text, int index) =>
+        index > 0 && index + 1 < text.Length && IsVisible(text[index - 1]) && IsVisible(text[index + 1]);
 
-    private static bool IsMarkupStart(char c) => char.IsAsciiLetter(c) || c is '/' or '!' or '?';
+    private static bool IsVisible(char c) => !char.IsWhiteSpace(c) && c != ZeroWidthJoiner && !InvisibleCharacters.Contains(c);
+
+    internal static bool HidesContent(string tagName) => SkippedContentTags.Contains(tagName);
+
+    internal static bool IsMarkupStart(char c) => char.IsAsciiLetter(c) || c is '/' or '!' or '?';
 
     private static void FlushSegment(StringBuilder text, StringBuilder segment)
     {
@@ -149,13 +194,13 @@ public static class HtmlText
             return;
         }
 
-        var decoded = WebUtility.HtmlDecode(segment.ToString());
+        var decoded = RemoveInvisible(WebUtility.HtmlDecode(segment.ToString()));
         segment.Clear();
 
         var pendingSpace = text.Length > 0 && text[^1] == ' ';
         foreach (var c in decoded)
         {
-            if (IsBlank(c))
+            if (char.IsWhiteSpace(c))
             {
                 pendingSpace = true;
                 continue;
@@ -192,7 +237,7 @@ public static class HtmlText
         text.Append('\n', Math.Max(0, count - existing));
     }
 
-    private static int FindTagEnd(string html, int start)
+    internal static int FindTagEnd(string html, int start)
     {
         var quote = '\0';
         for (var i = start; i < html.Length; i++)
@@ -218,7 +263,7 @@ public static class HtmlText
         return -1;
     }
 
-    private static (string Name, bool Closing) ReadTagName(string html, int start, int end)
+    internal static (string Name, bool Closing) ReadTagName(string html, int start, int end)
     {
         var limit = end < 0 ? html.Length : end;
         var closing = start < limit && html[start] == '/';
@@ -232,7 +277,7 @@ public static class HtmlText
         return (html[nameStart..i], closing);
     }
 
-    private static int SkipElementContent(string html, int start, string name)
+    internal static int SkipElementContent(string html, int start, string name)
     {
         var closingTag = "</" + name;
         var i = start;

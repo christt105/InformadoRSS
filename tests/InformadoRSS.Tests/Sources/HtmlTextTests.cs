@@ -17,6 +17,10 @@ public sealed class HtmlTextTests
     [InlineData("<a href=\"x\" title=\"a > b\">link</a>", "link")]
     [InlineData("1 < 2 and 3 > 2", "1 < 2 and 3 > 2")]
     [InlineData("pre\u200C\u200C\u00A0\u200Cheader", "pre header")]
+    [InlineData("<div style=\"display:none\">Preview \u034F\u200C&#160;\u034F\u200C&#160;\u200B\uFEFF</div><p>Body</p>", "Preview\n\nBody")]
+    [InlineData("soft\u00ADhy&shy;phen, zero\u200Bwidth, \u200E\u202Abidi\u202C\u2060", "softhyphen, zerowidth, bidi")]
+    [InlineData("<p>\u200C\u3164\u200D</p><p>Text</p>", "Text")]
+    [InlineData("\U0001F469\u200D\U0001F4BB coder \u200D joined", "\U0001F469\u200D\U0001F4BB coder joined")]
     [InlineData("<p>A</p>\n\n\n<div></div><div></div><p>B</p>", "A\n\nB")]
     [InlineData("<p>Sa\u0301bado, n\u0303u, c\u0327a, u\u0308</p>", "S\u00E1bado, \u00F1u, \u00E7a, \u00FC")]
     [InlineData("", "")]
@@ -29,6 +33,21 @@ public sealed class HtmlTextTests
     public void NormalizeTextKeepsLineBreaks()
     {
         Assert.Equal("a b\nc\n\nd", HtmlText.NormalizeText("  a   b \r\nc\n\n\n\n d  "));
+    }
+
+    [Fact]
+    public void NormalizeTextRemovesInvisibleCharacters()
+    {
+        Assert.Equal("Preview text\n\nBody", HtmlText.NormalizeText("Preview text \u200C\u00A0\u200C\u034F\n\u200B\nBody\u00AD"));
+    }
+
+    [Theory]
+    [InlineData("plain text", "plain text")]
+    [InlineData("a\u200Cb\u00ADc\uFEFF", "abc")]
+    [InlineData("\u200D\U0001F469\u200D\U0001F4BB\u200D", "\U0001F469\u200D\U0001F4BB")]
+    public void RemoveInvisible(string text, string expected)
+    {
+        Assert.Equal(expected, HtmlText.RemoveInvisible(text));
     }
 
     [Fact]

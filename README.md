@@ -49,9 +49,33 @@ Native AOT binary:
 dotnet publish src/InformadoRSS -c Release -r linux-x64 -o out
 ```
 
+## Templates
+
+Each route has a template: message text and an optional Discord embed (title, link, description, author, image, thumbnail, footer, color and publication timestamp). Routes without one post the title in bold and the link below it. Text and URL fields accept these placeholders:
+
+| Placeholder | Value |
+| --- | --- |
+| `{{title}}`, `{{link}}`, `{{author}}` | The item's title, link and author. |
+| `{{feed}}` | The title the feed declares for itself. |
+| `{{description}}` | The item's description or content as plain text, without HTML and invisible characters. |
+| `{{description:<length>}}` | The same, cut at a word to at most `<length>` characters (1 to 4096). |
+| `{{intro}}`, `{{intro:<length>}}` | The first paragraph of the description, optionally cut the same way. For an email newsletter this is usually its preview text. |
+| `{{image}}` | The image the feed declares for the item (media or enclosure tags), or else the first image of its content. |
+| `{{image:<n>}}` | The n-th image of the item content (1 to 10), leaving out tracking pixels, icons smaller than 48 px and inline `data:` images. |
+| `{{published}}` | The publication date, as `yyyy-MM-dd HH:mm UTC`. |
+| `{{category}}`, `{{category:<domain>}}` | The item's categories, or only those with that domain (RSS) or scheme (Atom). |
+
+Discord's length limits are applied after expanding: longer fields end in an ellipsis. A field that expands to nothing is left out, so one template works for items with and without an image.
+
 ## Feeds that rewrite entries
 
 Items are deduplicated by their id (`guid` or Atom `id`). Some feeds keep one entry per thing and rewrite it in place: a MyAnimeList list feed (`rss.php?type=rw&u=<user>`) has one entry per anime whose description goes from `Watching - 1 of 12 episodes` to `Completed - 12 of 12 episodes`, so the change is never sent. A feed can set an identity pattern, a regular expression over the plain-text description whose first match is appended to the item id. With `^[^-]+` on a MyAnimeList feed, each status (`Watching`, `Completed`, `Dropped`, ...) is a new item while episode progress inside a status is not. Changing the pattern marks the items currently in the feed as seen without sending them.
+
+## YouTube channels
+
+In the add feed form, paste a `@handle`, a channel URL (`/channel/UC...`, `/@handle`, `/c/name`, `/user/name`) or the URL of a video, Short or live stream (`watch?v=`, `youtu.be/`, `/shorts/`) and Check turns it into the channel feed `https://www.youtube.com/feeds/videos.xml?channel_id=UC...` and shows the channel name. A `/channel/UC...` URL needs no request; the other forms read the YouTube page (with a consent cookie, so the EU consent page is skipped) to find the channel id. The same lookup is available at `POST /api/youtube/resolve` with `{"input": "@handle"}`, which answers `{"channelId", "title", "feedUrl"}`, `404 not_found` when YouTube has no such channel and `422 youtube_unresolved` for unrecognised input or a page without a channel.
+
+Entries of these feeds link Shorts as `https://www.youtube.com/shorts/<id>` and normal videos as `https://www.youtube.com/watch?v=<id>`. On the route editor of a YouTube channel feed, the Exclude Shorts checkbox adds the condition "link does not contain `/shorts/`" to the route filter, combined with AND with any existing filter, and removes it again when unchecked. It is an ordinary filter condition, so it can also be edited by hand.
 
 ## Old items and manual sends
 

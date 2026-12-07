@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>urn:example:newsletter</id>
+  <link rel="self" type="application/atom+xml" href="https://newsletters.example.com/feeds/demo.xml"/>
+  <link rel="alternate" type="text/html" href="https://newsletters.example.com/"/>
+  <title>Weekly Pixels</title>
+  <subtitle>Newsletter delivered by email and turned into a feed.</subtitle>
+  <updated>2026-12-04T09:00:00.000Z</updated>
+  <entry>
+    <id>urn:example:newsletter:entry-2</id>
+    <title>Reglas nuevas en la tienda</title>
+    <author><name>Weekly Pixels &lt;hola@example.net&gt;</name></author>
+    <link rel="alternate" type="text/html" href="https://newsletters.example.com/feeds/demo/entries/entry-2.html"/>
+    <published>2026-12-04T09:00:00.000Z</published>
+    <updated>2026-12-04T09:00:00.000Z</updated>
+    <content type="html">&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;title&gt;Weekly Pixels&lt;/title&gt;&lt;style&gt;.a{color:#111}&lt;/style&gt;&lt;/head&gt;
+&lt;body class="a"&gt;&lt;div role="article" lang="es"&gt;&lt;div style="display:none;max-height:0px;overflow:hidden;"&gt; Steam cambia sus reglas, un estudio indie anuncia secuela y llegan los lanzamientos de la semana &amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏ &lt;/div&gt;
+&lt;table role="none" width="100%"&gt;&lt;tr&gt;&lt;td&gt;
+&lt;img src="https://track.example.net/ss/o/u001.abc/4wa/xyz/ho.gif" alt="" width="1" height="1" border="0" style="height:1px !important;width:1px !important;"&gt;
+&lt;img src="https://cdn.example.net/uploads/asset/file/0001/header-banner.jpg?t=1700000000" alt="" height="auto" width="596" style="display:block;width:100%;" border="0"&gt;
+&lt;p&gt;&lt;span&gt;4 dic&lt;/span&gt; | &lt;a href="https://track.example.net/ss/c/u001.def/redirect"&gt;Leer online&lt;/a&gt;&lt;/p&gt;
+&lt;h1&gt;¡Feliz viernes!&lt;/h1&gt;
+&lt;p&gt;820 palabras, 4 minutos&lt;/p&gt;
+&lt;p&gt;Hoy hablamos de las nuevas reglas de la tienda y de un par de juegos muy chulos que han salido esta semana.&lt;/p&gt;
+&lt;img src="https://cdn.example.net/uploads/asset/file/0002/store-rules.jpg?t=1700000100" alt="" height="auto" width="596" style="display:block;width:100%;border-radius:8px;" border="0"&gt;
+&lt;p&gt;La tienda pedirá a partir de enero que cada página indique si el juego usa contenido generado. Muchos estudios ya lo hacían por su cuenta.&lt;/p&gt;
+&lt;img src="https://cdn.example.net/uploads/asset/file/0003/sequel.jpg?t=1700000200" alt="" height="auto" width="596" style="display:block;width:100%;border-radius:8px;" border="0"&gt;
+&lt;p&gt;Y el estudio de la semana pasada confirma secuela para otoño.&lt;/p&gt;
+&lt;p&gt;Hecho con &lt;img width="16" height="16" alt="platform logo" style="display:inline-block !important;width:16px !important;" border="0" src="https://cdn.example.net/static/logo-16.png"&gt; por el equipo.&lt;/p&gt;
+&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;</content>
+  </entry>
+  <entry>
+    <id>urn:example:newsletter:entry-1</id>
+    <title>Un número corto</title>
+    <author><name>Weekly Pixels &lt;hola@example.net&gt;</name></author>
+    <link rel="alternate" type="text/html" href="https://newsletters.example.com/feeds/demo/entries/entry-1.html"/>
+    <published>2026-12-01T09:00:00.000Z</published>
+    <updated>2026-12-01T09:00:00.000Z</updated>
+    <content type="html">&lt;!doctype html&gt;&lt;html&gt;&lt;body&gt;&lt;div style="display:none"&gt; Un número corto sin imágenes &amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏&amp;#160;‌͏ &lt;/div&gt;
+&lt;p&gt;&lt;a href="https://track.example.net/ss/c/u001.ghi/redirect"&gt;Leer online&lt;/a&gt;&lt;/p&gt;&lt;p&gt;Solo texto esta vez.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</content>
+  </entry>
+</feed>

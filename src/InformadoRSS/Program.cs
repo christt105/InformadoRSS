@@ -10,6 +10,7 @@ using InformadoRSS.Sources;
 using InformadoRSS.Storage;
 using InformadoRSS.Templates;
 using InformadoRSS.Web;
+using InformadoRSS.YouTube;
 
 if (args.Length > 0 && args[0] == HealthCheckCommand.Flag)
 {
@@ -41,6 +42,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 builder.Services.AddStorage();
 builder.Services.AddRssAtomSource();
+builder.Services.AddYouTubeResolver();
 builder.Services.AddTemplates();
 builder.Services.AddDiscordSink();
 builder.Services.AddDiscordDirectory();

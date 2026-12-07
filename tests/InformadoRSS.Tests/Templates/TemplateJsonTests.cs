@@ -49,7 +49,13 @@ public sealed class TemplateJsonTests
     [InlineData("""{"embed":{"title":"x","color":16777216}}""", "$.embed.color", "between 0 and 16777215")]
     [InlineData("""{"embed":{"title":"x","color":-1}}""", "$.embed.color", "between 0 and 16777215")]
     [InlineData("""{"embed":{"title":"x","image":"cover.png"}}""", "$.embed.image", "http(s) URL")]
-    [InlineData("""{"content":"{{feed}} {{titel}}"}""", "$.content", "unknown placeholder {{feed}}")]
+    [InlineData("""{"content":"{{feeds}} {{titel}}"}""", "$.content", "unknown placeholder {{feeds}}")]
+    [InlineData("""{"content":"{{description:0}}"}""", "$.content", "unknown placeholder {{description:0}}")]
+    [InlineData("""{"content":"{{description:4097}}"}""", "$.content", "unknown placeholder {{description:4097}}")]
+    [InlineData("""{"content":"{{intro:-5}}"}""", "$.content", "unknown placeholder {{intro:-5}}")]
+    [InlineData("""{"embed":{"image":"{{image:11}}"}}""", "$.embed.image", "unknown placeholder {{image:11}}")]
+    [InlineData("""{"embed":{"image":"{{image:first}}"}}""", "$.embed.image", "unknown placeholder {{image:first}}")]
+    [InlineData("""{"content":"{{title:5}}"}""", "$.content", "unknown placeholder {{title:5}}")]
     [InlineData("""{"content":"{{category:}}"}""", "$.content", "unknown placeholder {{category:}}")]
     public void ReportsReadableErrors(string json, string path, string message)
     {

@@ -14,6 +14,9 @@ public static class MessageLimits
 
     public const char Ellipsis = '…';
 
+    private const string TrailingPunctuation = ",;:-";
+    private const string SentenceEnd = ".!?…";
+
     /// <summary>
     /// Cuts <paramref name="text"/> to at most <paramref name="maxLength"/> UTF-16 units, ending in an ellipsis,
     /// without splitting a surrogate pair. Counting UTF-16 units is never more lenient than Discord's own count.
@@ -35,5 +38,39 @@ public static class MessageLimits
         }
 
         return string.Concat(text.AsSpan(0, keep).TrimEnd(), Ellipsis.ToString());
+    }
+
+    /// <summary>
+    /// Like <see cref="Truncate"/>, but ends at the last whole word that fits: after a full sentence as is, otherwise
+    /// with an ellipsis and without the comma or colon before it. Falls back to <see cref="Truncate"/> when that would
+    /// keep less than half of <paramref name="maxLength"/>, as with a very long word or URL.
+    /// </summary>
+    public static string TruncateAtWord(string text, int maxLength)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxLength, 1);
+
+        if (text.Length <= maxLength)
+        {
+            return text;
+        }
+
+        var keep = maxLength - 1;
+        var cut = keep;
+        while (cut > 0 && !char.IsWhiteSpace(text[cut]))
+        {
+            cut--;
+        }
+
+        var kept = text.AsSpan(0, cut).TrimEnd();
+        if (kept.Length > 0 && kept.Length >= keep / 2 && SentenceEnd.Contains(kept[^1]))
+        {
+            return kept.ToString();
+        }
+
+        kept = kept.TrimEnd(TrailingPunctuation).TrimEnd();
+        return kept.Length == 0 || kept.Length < keep / 2
+            ? Truncate(text, maxLength)
+            : string.Concat(kept, Ellipsis.ToString());
     }
 }
