@@ -16,6 +16,7 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: MessageTemplate | null] }>()
 
 const argumentExamples = ['{{category:type}}', '{{description:200}}', '{{image:2}}']
+const fallbackExample = '{{page:description|description:280}}'
 
 type TextField ='content' | 'title' | 'description' | 'url' | 'image' | 'thumbnail' | 'footer' | 'author'
 
@@ -126,7 +127,10 @@ watch(value, (template) => emit('update:modelValue', template), { deep: true })
             <code v-text="token"></code>{{ index < argumentExamples.length - 1 ? ', ' : '. ' }}
           </template>
           <code v-text="'{{intro}}'"></code> is the first paragraph, and <code v-text="'{{image}}'"></code> falls back
-          to the first content image. Markdown works in the text.
+          to the first content image. <code v-text="'{{page:...}}'"></code> placeholders read the summary, image, title
+          and site name the linked page shows when shared, for feeds that carry the whole post. Separate placeholders
+          with <code>|</code> to use the first one that is not empty, e.g.
+          <code v-text="fallbackExample"></code>. Markdown works in the text.
         </span>
       </div>
       <label>
