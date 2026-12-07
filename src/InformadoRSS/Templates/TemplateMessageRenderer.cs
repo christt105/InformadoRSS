@@ -1,5 +1,4 @@
 using InformadoRSS.Core;
-using InformadoRSS.Pages;
 
 namespace InformadoRSS.Templates;
 
@@ -7,21 +6,14 @@ namespace InformadoRSS.Templates;
 /// Renders route templates (<see cref="TemplateJson"/>) and cuts the result to <see cref="MessageLimits"/>.
 /// A stored template that cannot be parsed falls back to <see cref="MessageTemplate.Default"/>, and a message that
 /// would be empty falls back to the item's title, link or id, so a delivery always has something to send.
-/// When the template uses a <c>{{page:...}}</c> placeholder, the page the item links to is read first (see
-/// <see cref="FeedItem.Page"/>); a page that cannot be read leaves those placeholders empty.
 /// </summary>
-public sealed class TemplateMessageRenderer(IPageMetadataReader pages) : IMessageRenderer
+public sealed class TemplateMessageRenderer : IMessageRenderer
 {
-    public async Task<RenderedMessage> RenderAsync(string? templateJson, FeedItem item, CancellationToken cancellationToken)
+    public RenderedMessage Render(string? templateJson, FeedItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
 
         var template = TemplateJson.Parse(templateJson).Template ?? MessageTemplate.Default;
-        if (item.Page is null && item.Link is { } link && UsesPage(template))
-        {
-            item = item with { Page = await pages.ReadAsync(link, cancellationToken) };
-        }
-
         return Render(template, item);
     }
 
@@ -48,15 +40,6 @@ public sealed class TemplateMessageRenderer(IPageMetadataReader pages) : IMessag
 
     internal static bool IsWebUrl(string text) =>
         Uri.TryCreate(text, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
-
-    private static bool UsesPage(MessageTemplate template)
-    {
-        var embed = template.Embed;
-        return TemplatePlaceholders.UsesPage(template.Content)
-            || (embed is not null
-                && new[] { embed.Title, embed.Description, embed.Url, embed.Image, embed.Thumbnail, embed.Footer, embed.Author }
-                    .Any(TemplatePlaceholders.UsesPage));
-    }
 
     private static RenderedEmbed? RenderEmbed(EmbedTemplate template, FeedItem item)
     {

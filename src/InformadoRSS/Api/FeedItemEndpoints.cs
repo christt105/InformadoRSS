@@ -176,7 +176,7 @@ public static class FeedItemEndpoints
         RenderedMessage message;
         try
         {
-            message = await renderer.RenderAsync(route.Settings.TemplateJson, item, cancellationToken);
+            message = renderer.Render(route.Settings.TemplateJson, item);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
