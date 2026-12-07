@@ -20,4 +20,10 @@ public sealed record FeedItem(
 
     /// <summary>Title the feed document declares for itself.</summary>
     public string? FeedTitle { get; init; }
+
+    /// <summary>
+    /// What the page at <see cref="Link"/> declares about itself, or <c>null</c> when it was not read. Only filled while
+    /// rendering a template that uses it.
+    /// </summary>
+    public PageMetadata? Page { get; init; }
 }

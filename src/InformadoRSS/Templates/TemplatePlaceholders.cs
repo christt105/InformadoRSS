@@ -14,7 +14,10 @@ namespace InformadoRSS.Templates;
 /// <c>{{description:N}}</c> and <c>{{intro:N}}</c> cut the text to at most N characters at a word boundary, ending in
 /// an ellipsis. <c>{{intro}}</c> is the first paragraph of the description. <c>{{image}}</c> is the image the feed
 /// declares for the item, or else the first image of its content; <c>{{image:N}}</c> is the N-th image of the content
-/// (see <see cref="FeedItem.ContentImageUrls"/>). <c>{{feed}}</c> is the title of the feed.
+/// (see <see cref="FeedItem.ContentImageUrls"/>). <c>{{feed}}</c> is the title of the feed. <c>{{page:description}}</c>,
+/// <c>{{page:image}}</c>, <c>{{page:title}}</c> and <c>{{page:site}}</c> come from <see cref="FeedItem.Page"/>.
+/// A token may list alternatives separated by <c>|</c>, such as <c>{{page:description|description:280}}</c>: it expands
+/// to the first one that is not blank.
 /// </remarks>
 public static class TemplatePlaceholders
 {
@@ -24,6 +27,8 @@ public static class TemplatePlaceholders
     private const string DescriptionName = "description";
     private const string IntroName = "intro";
     private const string ImageName = "image";
+    private const string PageName = "page";
+    private const char AlternativeSeparator = '|';
     private const string ParagraphBreak = "\n\n";
 
     /// <summary>Every supported token, for help texts and error messages.</summary>
@@ -31,8 +36,10 @@ public static class TemplatePlaceholders
     [
         "{{title}}", "{{link}}", "{{author}}", "{{feed}}", "{{description}}", "{{description:<length>}}",
         "{{intro}}", "{{intro:<length>}}", "{{image}}", "{{image:<n>}}", "{{published}}", "{{category}}",
-        "{{category:<domain>}}",
+        "{{category:<domain>}}", "{{page:description}}", "{{page:image}}", "{{page:title}}", "{{page:site}}",
     ];
+
+    private static readonly HashSet<string> PageFields = new(StringComparer.OrdinalIgnoreCase) { "description", "image", "title", "site" };
 
     private static readonly HashSet<string> SimpleNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -54,7 +61,7 @@ public static class TemplatePlaceholders
         foreach (var token in Tokens(template))
         {
             builder.Append(template, position, token.Start - position);
-            builder.Append(Value(token.Name, token.Argument, item));
+            builder.Append(Value(token, item));
             position = token.End;
         }
 
@@ -70,7 +77,7 @@ public static class TemplatePlaceholders
         List<string> unknown = [];
         foreach (var token in Tokens(template))
         {
-            if (!IsKnown(token.Name, token.Argument))
+            if (!token.Alternatives.All(alternative => IsKnown(alternative.Name, alternative.Argument)))
             {
                 unknown.Add(template[token.Start..token.End]);
             }
@@ -81,6 +88,12 @@ public static class TemplatePlaceholders
 
     /// <summary>Whether <paramref name="text"/> contains at least one token, known or not.</summary>
     public static bool ContainsToken(string text) => Tokens(text).Any();
+
+    /// <summary>Whether <paramref name="text"/> uses a <c>{{page:...}}</c> placeholder, so the item's page must be read.</summary>
+    public static bool UsesPage(string? text) =>
+        text is not null
+        && Tokens(text).Any(token => token.Alternatives.Any(alternative =>
+            string.Equals(alternative.Name, PageName, StringComparison.OrdinalIgnoreCase)));
 
     private static bool IsKnown(string name, string? argument)
     {
@@ -94,6 +107,7 @@ public static class TemplatePlaceholders
             CategoryName => argument.Length > 0,
             DescriptionName or IntroName => TryParseCount(argument, MessageLimits.EmbedDescription, out _),
             ImageName => TryParseCount(argument, HtmlImages.MaxImages, out _),
+            PageName => PageFields.Contains(argument),
             _ => false,
         };
     }
@@ -131,6 +145,31 @@ public static class TemplatePlaceholders
             : string.Empty;
     }
 
+    private static string Page(PageMetadata? page, string field) =>
+        field.ToLowerInvariant() switch
+        {
+            "description" => page?.Description,
+            "image" => page?.ImageUrl,
+            "title" => page?.Title,
+            "site" => page?.SiteName,
+            _ => null,
+        } ?? string.Empty;
+
+    private static string Value(Token token, FeedItem item)
+    {
+        var value = string.Empty;
+        foreach (var (name, argument) in token.Alternatives)
+        {
+            value = Value(name, argument, item);
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                break;
+            }
+        }
+
+        return value;
+    }
+
     private static string Value(string name, string? argument, FeedItem item)
     {
         if (!IsKnown(name, argument))
@@ -152,6 +191,7 @@ public static class TemplatePlaceholders
             CategoryName => string.Join(", ", item.Categories
                 .Where(category => argument is null || string.Equals(category.Domain, argument, StringComparison.OrdinalIgnoreCase))
                 .Select(category => category.Value)),
+            PageName => Page(item.Page, argument!),
             _ => string.Empty,
         };
     }
@@ -180,15 +220,24 @@ public static class TemplatePlaceholders
                 continue;
             }
 
-            var inner = template[(start + Open.Length)..close].Trim();
-            var colon = inner.IndexOf(':', StringComparison.Ordinal);
-            var name = colon < 0 ? inner : inner[..colon].TrimEnd();
-            var argument = colon < 0 ? null : inner[(colon + 1)..].TrimStart();
+            var alternatives = template[(start + Open.Length)..close]
+                .Split(AlternativeSeparator)
+                .Select(Alternative)
+                .ToList();
             var end = close + Close.Length;
-            yield return new Token(start, end, name, argument);
+            yield return new Token(start, end, alternatives);
             index = end;
         }
     }
 
-    private readonly record struct Token(int Start, int End, string Name, string? Argument);
+    private static (string Name, string? Argument) Alternative(string text)
+    {
+        var inner = text.Trim();
+        var colon = inner.IndexOf(':', StringComparison.Ordinal);
+        var name = colon < 0 ? inner : inner[..colon].TrimEnd();
+        var argument = colon < 0 ? null : inner[(colon + 1)..].TrimStart();
+        return (name, argument);
+    }
+
+    private readonly record struct Token(int Start, int End, IReadOnlyList<(string Name, string? Argument)> Alternatives);
 }

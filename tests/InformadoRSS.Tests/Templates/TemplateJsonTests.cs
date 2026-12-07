@@ -57,6 +57,8 @@ public sealed class TemplateJsonTests
     [InlineData("""{"embed":{"image":"{{image:first}}"}}""", "$.embed.image", "unknown placeholder {{image:first}}")]
     [InlineData("""{"content":"{{title:5}}"}""", "$.content", "unknown placeholder {{title:5}}")]
     [InlineData("""{"content":"{{category:}}"}""", "$.content", "unknown placeholder {{category:}}")]
+    [InlineData("""{"embed":{"description":"{{page:body}}"}}""", "$.embed.description", "unknown placeholder {{page:body}}")]
+    [InlineData("""{"embed":{"image":"{{page:image|image:0}}"}}""", "$.embed.image", "unknown placeholder {{page:image|image:0}}")]
     public void ReportsReadableErrors(string json, string path, string message)
     {
         var result = TemplateJson.Parse(json);
@@ -81,6 +83,15 @@ public sealed class TemplateJsonTests
     public void AcceptsLiteralUrls()
     {
         var result = TemplateJson.Parse("""{"embed":{"title":"x","thumbnail":"https://example.org/logo.png"}}""");
+
+        Assert.True(result.IsValid, string.Join("; ", result.Errors));
+    }
+
+    [Fact]
+    public void AcceptsPagePlaceholdersWithAlternatives()
+    {
+        var result = TemplateJson.Parse(
+            """{"embed":{"description":"{{page:description|description:280}}","image":"{{page:image|image}}"}}""");
 
         Assert.True(result.IsValid, string.Join("; ", result.Errors));
     }

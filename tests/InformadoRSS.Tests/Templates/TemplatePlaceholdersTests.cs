@@ -88,8 +88,90 @@ public sealed class TemplatePlaceholdersTests
             [
                 "{{title}}", "{{link}}", "{{author}}", "{{feed}}", "{{description}}", "{{description:<length>}}",
                 "{{intro}}", "{{intro:<length>}}", "{{image}}", "{{image:<n>}}", "{{published}}", "{{category}}",
-                "{{category:<domain>}}",
+                "{{category:<domain>}}", "{{page:description}}", "{{page:image}}", "{{page:title}}", "{{page:site}}",
             ],
             TemplatePlaceholders.Supported);
+    }
+
+    private static FeedItem PageItem(PageMetadata? page, string? description = Description) => Item(description) with { Page = page };
+
+    [Theory]
+    [InlineData("{{page:description}}", "Page summary")]
+    [InlineData("{{ PAGE : Image }}", "https://example.org/cover.png")]
+    [InlineData("{{page:title}}", "Page title")]
+    [InlineData("{{page:site}}", "Example blog")]
+    public void ExpandsPagePlaceholders(string template, string expected)
+    {
+        var page = new PageMetadata("Page title", "Page summary", "https://example.org/cover.png", "Example blog");
+
+        Assert.Equal(expected, TemplatePlaceholders.Expand(template, PageItem(page)));
+    }
+
+    [Fact]
+    public void PagePlaceholdersExpandToEmptyWhenThePageWasNotRead()
+    {
+        Assert.Equal("[]", TemplatePlaceholders.Expand("[{{page:description}}{{page:image}}]", PageItem(null)));
+    }
+
+    [Fact]
+    public void AlternativesExpandToTheFirstValueThatIsNotBlank()
+    {
+        const string template = "{{page:description|description:20}}";
+
+        Assert.Equal("Page summary", TemplatePlaceholders.Expand(template, PageItem(new PageMetadata(null, "Page summary", null, null))));
+        Assert.Equal("Preview text of the…", TemplatePlaceholders.Expand(template, PageItem(PageMetadata.Empty)));
+        Assert.Equal("Preview text of the…", TemplatePlaceholders.Expand(template, PageItem(new PageMetadata(null, "  ", null, null))));
+        Assert.Equal(string.Empty, TemplatePlaceholders.Expand(template, PageItem(null, description: null)));
+    }
+
+    [Fact]
+    public void SinglePlaceholderKeepsABlankValue()
+    {
+        var item = Item() with { Author = " " };
+
+        Assert.Equal("[ ]", TemplatePlaceholders.Expand("[{{author}}]", item));
+    }
+
+    [Fact]
+    public void AlternativesCanChainSeveralPlaceholdersAndAllowSpaces()
+    {
+        var item = Item(image: null, contentImages: ["https://example.org/content.png"]) with { Page = PageMetadata.Empty };
+
+        Assert.Equal("https://example.org/content.png", TemplatePlaceholders.Expand("{{ page:image | image:2 | image }}", item));
+    }
+
+    [Theory]
+    [InlineData("{{page:description}}")]
+    [InlineData("{{page:IMAGE}}")]
+    [InlineData("{{page:title|title}}")]
+    [InlineData("{{ page:site | feed }}")]
+    [InlineData("{{page:description|intro:200|description:280}}")]
+    public void AcceptsPagePlaceholdersAndAlternatives(string template)
+    {
+        Assert.Empty(TemplatePlaceholders.FindUnknown(template));
+    }
+
+    [Theory]
+    [InlineData("{{page}}")]
+    [InlineData("{{page:}}")]
+    [InlineData("{{page:body}}")]
+    [InlineData("{{page:description|}}")]
+    [InlineData("{{|title}}")]
+    [InlineData("{{page:description|nope}}")]
+    [InlineData("{{title|description:0}}")]
+    public void RejectsUnknownPagePlaceholdersAndAlternatives(string template)
+    {
+        Assert.Equal([template], TemplatePlaceholders.FindUnknown(template));
+    }
+
+    [Theory]
+    [InlineData("{{page:description}}", true)]
+    [InlineData("**{{title}}** {{ Page:image | image }}", true)]
+    [InlineData("{{title}} page:description", false)]
+    [InlineData("{{description:280}}", false)]
+    [InlineData(null, false)]
+    public void UsesPageDetectsPagePlaceholders(string? text, bool expected)
+    {
+        Assert.Equal(expected, TemplatePlaceholders.UsesPage(text));
     }
 }
