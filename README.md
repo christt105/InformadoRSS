@@ -64,6 +64,13 @@ Each route has a template: message text and an optional Discord embed (title, li
 | `{{image:<n>}}` | The n-th image of the item content (1 to 10), leaving out tracking pixels, icons smaller than 48 px and inline `data:` images. |
 | `{{published}}` | The publication date, as `yyyy-MM-dd HH:mm UTC`. |
 | `{{category}}`, `{{category:<domain>}}` | The item's categories, or only those with that domain (RSS) or scheme (Atom). |
+| `{{page:description}}` | The summary of the page the item links to, the one chat apps show when the link is shared: its `og:description`, else `twitter:description`, else the `description` meta tag. Useful for blogs whose feed carries the whole post. |
+| `{{page:image}}` | The page's `og:image`, else `twitter:image`. |
+| `{{page:title}}`, `{{page:site}}` | The page's `og:title` (else `twitter:title`, else its `<title>`) and `og:site_name`. |
+
+Several placeholders separated by `|` in one token expand to the first one that is not empty: `{{page:description|description:280}}` is the page summary, or else the start of the feed text, and `{{page:image|image}}` the page image, or else the item's own.
+
+Page placeholders read the item's link only when the template uses them. The page is read once and shared by every route, preview and test message for an hour (ten minutes when it failed); the request follows redirects, reads only the head of the page (at most 512 KB) and gives up after 10 seconds. A page that cannot be read leaves its placeholders empty, logs a warning, and the message is still sent.
 
 Discord's length limits are applied after expanding: longer fields end in an ellipsis. A field that expands to nothing is left out, so one template works for items with and without an image.
 
