@@ -1,12 +1,18 @@
 using InformadoRSS.Core;
+using InformadoRSS.Pages;
 using InformadoRSS.Sources;
 using InformadoRSS.Templates;
+using InformadoRSS.Tests.Pages;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace InformadoRSS.Tests.Templates;
 
 public sealed class TemplateMessageRendererTests
 {
-    private static readonly TemplateMessageRenderer Renderer = new();
+    private readonly StubPageMetadataReader _pages = new();
+
+    private Task<RenderedMessage> RenderAsync(string? templateJson, FeedItem item) =>
+        new TemplateMessageRenderer(_pages).RenderAsync(templateJson, item, CancellationToken.None);
 
     private static FeedItem Item(
         string? title = "Hello",
@@ -25,20 +31,20 @@ public sealed class TemplateMessageRendererTests
     }
 
     [Fact]
-    public void NullTemplateUsesMonitorRssDefault()
+    public async Task NullTemplateUsesMonitorRssDefault()
     {
-        var message = Renderer.Render(null, Item());
+        var message = await RenderAsync(null, Item());
 
         Assert.Equal("**Hello**\nhttps://example.org/hello", message.Content);
         Assert.Null(message.Embed);
     }
 
     [Fact]
-    public void BoldTitleAndLinkTemplateOnBlogFixture()
+    public async Task BoldTitleAndLinkTemplateOnBlogFixture()
     {
         var item = FixtureItem("christt105-blog.xml", "https://christt105.github.io/index.xml");
 
-        var message = Renderer.Render("""{"content":"**{{title}}**\n{{link}}"}""", item);
+        var message = await RenderAsync("""{"content":"**{{title}}**\n{{link}}"}""", item);
 
         Assert.Equal(
             "**My relationship with mouth sores and vibecoding**\nhttps://christt105.github.io/blog/llagas-vibecoding/",
@@ -46,11 +52,11 @@ public sealed class TemplateMessageRendererTests
     }
 
     [Fact]
-    public void MyAnimeListTemplate()
+    public async Task MyAnimeListTemplate()
     {
         var item = FixtureItem("mal-anime-oriorii.xml", "https://myanimelist.net/rss.php?type=rw&u=Oriorii");
 
-        var message = Renderer.Render("""{"content":"Ori se ha visto **{{title}}**\n{{link}}"}""", item);
+        var message = await RenderAsync("""{"content":"Ori se ha visto **{{title}}**\n{{link}}"}""", item);
 
         Assert.Equal(
             "Ori se ha visto **Ranma ½ (2024) 3rd Season - TV**\nhttps://myanimelist.net/anime/63801/Ranma_½_2024_3rd_Season",
@@ -58,7 +64,7 @@ public sealed class TemplateMessageRendererTests
     }
 
     [Fact]
-    public void MediaTrackerEmbedWithThumbnailImageAndCategories()
+    public async Task MediaTrackerEmbedWithThumbnailImageAndCategories()
     {
         var item = FixtureItem("media-tracker-finished.xml", "https://christt105.github.io/MediaTracker/finished.xml");
         const string Template = """
@@ -76,7 +82,7 @@ public sealed class TemplateMessageRendererTests
             }
             """;
 
-        var message = Renderer.Render(Template, item);
+        var message = await RenderAsync(Template, item);
 
         Assert.Equal(string.Empty, message.Content);
         var embed = Assert.IsType<RenderedEmbed>(message.Embed);
@@ -93,7 +99,7 @@ public sealed class TemplateMessageRendererTests
     }
 
     [Fact]
-    public void NewsletterEmbedUsesPreviewTextAndFirstArticleImage()
+    public async Task NewsletterEmbedUsesPreviewTextAndFirstArticleImage()
     {
         const string Template = """
             {"embed":{"title":"{{title}}","url":"{{link}}","description":"{{intro:300}}","image":"{{image:2}}",
@@ -102,8 +108,8 @@ public sealed class TemplateMessageRendererTests
         using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Sources", "Fixtures", "newsletter-email.xml"));
         var items = FeedParser.Parse(stream, new Uri("https://newsletters.example.com/feeds/demo.xml")).Items;
 
-        var embed = Assert.IsType<RenderedEmbed>(Renderer.Render(Template, items[0]).Embed);
-        var textOnly = Assert.IsType<RenderedEmbed>(Renderer.Render(Template, items[1]).Embed);
+        var embed = Assert.IsType<RenderedEmbed>((await RenderAsync(Template, items[0])).Embed);
+        var textOnly = Assert.IsType<RenderedEmbed>((await RenderAsync(Template, items[1])).Embed);
 
         Assert.Equal("Reglas nuevas en la tienda", embed.Title);
         Assert.Equal("https://newsletters.example.com/feeds/demo/entries/entry-2.html", embed.Url);
@@ -118,7 +124,7 @@ public sealed class TemplateMessageRendererTests
     }
 
     [Fact]
-    public void BlogEmbedFallsBackToContentImageAndDropsMissingFields()
+    public async Task BlogEmbedFallsBackToContentImageAndDropsMissingFields()
     {
         const string Template = """
             {"embed":{"author":"{{author}}","title":"{{title}}","url":"{{link}}","description":"{{description:280}}",
@@ -129,8 +135,8 @@ public sealed class TemplateMessageRendererTests
             ContentImageUrls = ["https://example.org/inline.png"],
         };
 
-        var embed = Assert.IsType<RenderedEmbed>(Renderer.Render(Template, withContentImage).Embed);
-        var bare = Assert.IsType<RenderedEmbed>(Renderer.Render(Template, Item()).Embed);
+        var embed = Assert.IsType<RenderedEmbed>((await RenderAsync(Template, withContentImage)).Embed);
+        var bare = Assert.IsType<RenderedEmbed>((await RenderAsync(Template, Item())).Embed);
 
         Assert.Equal("https://example.org/inline.png", embed.ImageUrl);
         Assert.True(embed.Description!.Length <= 280);
@@ -143,7 +149,7 @@ public sealed class TemplateMessageRendererTests
     }
 
     [Fact]
-    public void ExpandsEveryPlaceholder()
+    public async Task ExpandsEveryPlaceholder()
     {
         var item = Item(
             description: "Plain text",
@@ -152,7 +158,7 @@ public sealed class TemplateMessageRendererTests
             categories: [new FeedCategory("type", "movie"), new FeedCategory(null, "misc")],
             image: "https://example.org/cover.webp");
 
-        var message = Renderer.Render(
+        var message = await RenderAsync(
             """{"content":"{{ TITLE }}|{{link}}|{{author}}|{{description}}|{{image}}|{{published}}|{{category}}|{{category:TYPE}}"}""",
             item);
 
@@ -162,31 +168,31 @@ public sealed class TemplateMessageRendererTests
     }
 
     [Fact]
-    public void UnknownAndMissingPlaceholdersBecomeEmpty()
+    public async Task UnknownAndMissingPlaceholdersBecomeEmpty()
     {
-        var message = Renderer.Render("""{"content":"[{{nope}}][{{author}}][{{category:nope}}][{{feed}}][{{image:2}}] {{ unclosed"}""", Item());
+        var message = await RenderAsync("""{"content":"[{{nope}}][{{author}}][{{category:nope}}][{{feed}}][{{image:2}}] {{ unclosed"}""", Item());
 
         Assert.Equal("[][][][][] {{ unclosed", message.Content);
     }
 
     [Fact]
-    public void TruncatesContentWithEllipsis()
+    public async Task TruncatesContentWithEllipsis()
     {
-        var message = Renderer.Render("""{"content":"{{description}}"}""", Item(description: new string('a', 5000)));
+        var message = await RenderAsync("""{"content":"{{description}}"}""", Item(description: new string('a', 5000)));
 
         Assert.Equal(MessageLimits.Content, message.Content.Length);
         Assert.EndsWith("a…", message.Content, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void TruncatesEmbedFieldsAndTotal()
+    public async Task TruncatesEmbedFieldsAndTotal()
     {
         var item = Item(title: new string('t', 400), description: new string('d', 5000), author: new string('a', 400));
         const string Template = """
             {"embed":{"title":"{{title}}","description":"{{description}}","author":"{{author}}","footer":"{{description}}"}}
             """;
 
-        var embed = Assert.IsType<RenderedEmbed>(Renderer.Render(Template, item).Embed);
+        var embed = Assert.IsType<RenderedEmbed>((await RenderAsync(Template, item)).Embed);
 
         Assert.Equal(MessageLimits.EmbedTitle, embed.Title!.Length);
         Assert.Equal(MessageLimits.EmbedAuthor, embed.Author!.Length);
@@ -208,27 +214,101 @@ public sealed class TemplateMessageRendererTests
     }
 
     [Fact]
-    public void DropsInvalidUrlsAndEmptyEmbed()
+    public async Task DropsInvalidUrlsAndEmptyEmbed()
     {
-        var message = Renderer.Render("""{"content":"{{title}}","embed":{"image":"{{image}}","url":"{{link}}"}}""", Item(link: "not a url"));
+        var message = await RenderAsync("""{"content":"{{title}}","embed":{"image":"{{image}}","url":"{{link}}"}}""", Item(link: "not a url"));
 
         Assert.Equal("Hello", message.Content);
         Assert.Null(message.Embed);
     }
 
     [Fact]
-    public void EmptyResultFallsBackToDefault()
+    public async Task EmptyResultFallsBackToDefault()
     {
-        var message = Renderer.Render("""{"content":"{{author}}"}""", Item());
+        var message = await RenderAsync("""{"content":"{{author}}"}""", Item());
 
         Assert.Equal("**Hello**\nhttps://example.org/hello", message.Content);
     }
 
     [Fact]
-    public void InvalidStoredTemplateFallsBackToDefault()
+    public async Task InvalidStoredTemplateFallsBackToDefault()
     {
-        var message = Renderer.Render("{not json", Item());
+        var message = await RenderAsync("{not json", Item());
 
         Assert.Equal("**Hello**\nhttps://example.org/hello", message.Content);
+    }
+
+    private const string PageTemplate = """
+        {"embed":{"title":"{{title}}","description":"{{page:description|description:20}}","image":"{{page:image|image}}","footer":"{{page:site}}"}}
+        """;
+
+    [Fact]
+    public async Task PagePlaceholdersReadTheLinkedPage()
+    {
+        _pages.Metadata = new PageMetadata("Page title", "Page summary", "https://example.org/cover.png", "Example blog");
+
+        var embed = Assert.IsType<RenderedEmbed>((await RenderAsync(PageTemplate, Item(description: "Long body of the post"))).Embed);
+
+        Assert.Equal(["https://example.org/hello"], _pages.Urls);
+        Assert.Equal("Page summary", embed.Description);
+        Assert.Equal("https://example.org/cover.png", embed.ImageUrl);
+        Assert.Equal("Example blog", embed.Footer);
+    }
+
+    [Fact]
+    public async Task PageWithoutMetadataFallsBackToTheAlternativesAndDropsEmptyFields()
+    {
+        var embed = Assert.IsType<RenderedEmbed>(
+            (await RenderAsync(PageTemplate, Item(description: "Long body of the post", image: "https://example.org/feed.png"))).Embed);
+
+        Assert.Equal("Hello", embed.Title);
+        Assert.Equal("Long body of the…", embed.Description);
+        Assert.Equal("https://example.org/feed.png", embed.ImageUrl);
+        Assert.Null(embed.Footer);
+    }
+
+    [Fact]
+    public async Task TemplatesWithoutPagePlaceholdersDoNotReadThePage()
+    {
+        await RenderAsync("""{"content":"{{title}} {{description:280}}","embed":{"image":"{{image}}"}}""", Item());
+        await RenderAsync(null, Item());
+
+        Assert.Empty(_pages.Urls);
+    }
+
+    [Fact]
+    public async Task ItemWithoutLinkDoesNotReadAPage()
+    {
+        var message = await RenderAsync("""{"content":"{{title}} {{page:description}}"}""", Item(link: null));
+
+        Assert.Empty(_pages.Urls);
+        Assert.Equal("Hello", message.Content);
+    }
+
+    [Fact]
+    public async Task PageAlreadyReadIsNotReadAgain()
+    {
+        var item = Item() with { Page = new PageMetadata(null, "Known", null, null) };
+
+        var message = await RenderAsync("""{"content":"{{page:description}}"}""", item);
+
+        Assert.Empty(_pages.Urls);
+        Assert.Equal("Known", message.Content);
+    }
+
+    [Fact]
+    public async Task UnreachablePageStillRendersTheMessage()
+    {
+        var options = new PageMetadataOptions();
+        var reader = new PageMetadataReader(
+            new HttpClient(new StubPageHandler(_ => throw new HttpRequestException("Connection refused"))),
+            options,
+            new PageMetadataCache(options, TimeProvider.System),
+            NullLogger<PageMetadataReader>.Instance);
+
+        var message = await new TemplateMessageRenderer(reader).RenderAsync(
+            """{"content":"**{{title}}**\n{{page:description|intro}}"}""", Item(description: "Intro\n\nRest"), CancellationToken.None);
+
+        Assert.Equal("**Hello**\nIntro", message.Content);
     }
 }

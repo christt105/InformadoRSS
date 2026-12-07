@@ -99,7 +99,7 @@ public sealed class LatestItemSender
             return Result(feed, route, SendLatestStatus.NoMatchingItem, null, []);
         }
 
-        var message = _renderer.Render(route.Settings.TemplateJson, latest);
+        var message = await _renderer.RenderAsync(route.Settings.TemplateJson, latest, cancellationToken);
         IReadOnlyList<Destination> destinations = options.ChannelId is { } channelId
             ? [new Destination(DiscordSink.SinkName, new Dictionary<string, string> { [DiscordSink.ChannelIdParameter] = channelId })]
             : route.Settings.Destinations;

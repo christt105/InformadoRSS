@@ -8,6 +8,8 @@ public sealed class FakeRenderer : IMessageRenderer
     /// <summary>Items whose rendering throws, as a broken template would.</summary>
     public HashSet<string> Failing { get; } = new(StringComparer.Ordinal);
 
-    public RenderedMessage Render(string? templateJson, FeedItem item) =>
-        Failing.Contains(item.Id) ? throw new FormatException($"Cannot render {item.Id}.") : new(item.Id);
+    public Task<RenderedMessage> RenderAsync(string? templateJson, FeedItem item, CancellationToken cancellationToken) =>
+        Failing.Contains(item.Id)
+            ? Task.FromException<RenderedMessage>(new FormatException($"Cannot render {item.Id}."))
+            : Task.FromResult(new RenderedMessage(item.Id));
 }

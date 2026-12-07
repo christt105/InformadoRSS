@@ -114,7 +114,7 @@ public static class DiscordEndpoints
                 new DiscordEndpointError("invalid_template", "the template is not valid", TemplateErrors: template.Errors));
         }
 
-        var message = renderer.Render(templateJson, TestItem(timeProvider.GetUtcNow()));
+        var message = await renderer.RenderAsync(templateJson, TestItem(timeProvider.GetUtcNow()), cancellationToken);
         var response = await client.CreateMessageAsync(channelId, DiscordSink.ToPayload(message), cancellationToken);
         if (!response.IsSuccess)
         {

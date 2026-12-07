@@ -14,7 +14,8 @@ public sealed class DeliveryRegistrationTests
 {
     private sealed class PlainRenderer : IMessageRenderer
     {
-        public RenderedMessage Render(string? templateJson, FeedItem item) => new(item.Title ?? string.Empty);
+        public Task<RenderedMessage> RenderAsync(string? templateJson, FeedItem item, CancellationToken cancellationToken) =>
+            Task.FromResult(new RenderedMessage(item.Title ?? string.Empty));
     }
 
     [Fact]

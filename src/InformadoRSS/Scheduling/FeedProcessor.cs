@@ -198,7 +198,7 @@ public sealed class FeedProcessor
             RenderedMessage message;
             try
             {
-                message = _renderer.Render(route.Settings.TemplateJson, item);
+                message = await _renderer.RenderAsync(route.Settings.TemplateJson, item, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

@@ -8,7 +8,7 @@ namespace InformadoRSS.Scheduling;
 /// </summary>
 public sealed class PlainTextMessageRenderer : IMessageRenderer
 {
-    public RenderedMessage Render(string? templateJson, FeedItem item)
+    public Task<RenderedMessage> RenderAsync(string? templateJson, FeedItem item, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
         var lines = new List<string>(2);
@@ -22,6 +22,6 @@ public sealed class PlainTextMessageRenderer : IMessageRenderer
             lines.Add(item.Link.Trim());
         }
 
-        return new RenderedMessage(lines.Count == 0 ? item.Id : string.Join('\n', lines));
+        return Task.FromResult(new RenderedMessage(lines.Count == 0 ? item.Id : string.Join('\n', lines)));
     }
 }
